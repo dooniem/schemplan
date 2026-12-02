@@ -60,13 +60,17 @@ export function setPos(b: Box, pos: TextPos) {
 export function placedText(fx: number, x0: number, w: number, pad: number, bw: number): { x: number; anchor: 'start' | 'middle' | 'end' } {
   if (fx <= 0) return { x: x0 + pad, anchor: 'start' };
   if (fx >= 1) return { x: x0 + w - pad, anchor: 'end' };
-  const room = Math.max(0, w - 2 * pad - bw);
+  const room = w - 2 * pad - bw;
+  // Teksten er bredere enn plassen: midt i boksen, så den stikker like langt ut på begge sider
+  if (room <= 0) return { x: x0 + w / 2, anchor: 'middle' };
   return { x: x0 + pad + bw / 2 + room * fx, anchor: 'middle' };
 }
 
 /** Sentrum av rotert tekst sidelengs: linjene ligger side om side og er bw brede til sammen. */
 export function placedRotated(fx: number, x0: number, w: number, pad: number, bw: number): number {
-  const room = Math.max(0, w - 2 * pad - bw);
+  const room = w - 2 * pad - bw;
+  // Linjene er bredere enn plassen (smal boks): midt i boksen, som før plassering kom
+  if (room <= 0) return x0 + w / 2;
   return x0 + pad + bw / 2 + room * clamp01(fx);
 }
 

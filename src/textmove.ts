@@ -44,9 +44,10 @@ export function roomOf(it: BoxItem, box: Box, lanes: readonly LaneLayout[]): Tex
 
 /** Midten av tekstfeltet når plasseringen er `p` i området. */
 export function centerOf(room: TextRoom, size: { w: number; h: number }, p: TextPos): { x: number; y: number } {
-  const fx = Math.max(0, room.x1 - room.x0 - size.w);
-  const fy = Math.max(0, room.y1 - room.y0 - size.h);
-  return { x: room.x0 + size.w / 2 + fx * p.x, y: room.y0 + size.h / 2 + fy * p.y };
+  const fx = room.x1 - room.x0 - size.w;
+  const fy = room.y1 - room.y0 - size.h;
+  // Større enn området: midt i det, som tegningen
+  return { x: fx > 0 ? room.x0 + size.w / 2 + fx * p.x : (room.x0 + room.x1) / 2, y: fy > 0 ? room.y0 + size.h / 2 + fy * p.y : room.y0 + size.h / 2 };
 }
 
 /**
