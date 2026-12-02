@@ -6,7 +6,7 @@ import { fieldMarks, textColorRows } from './textcolorui';
 import { carryTextStyles } from './format/textcolor';
 import { autoTextColor } from './layout/color';
 import { baseMilestoneRotation, milestoneRotation } from './layout/milestone';
-import type { Box, Lane, PlanFile, Rotation, TextAlign } from './format/types';
+import type { Box, Lane, PlanFile, Rotation } from './format/types';
 import { MILESTONE_COLORS, type ArrangeOptions, type ArrangeResult, type BoxItem, type Item, type LaneLayout, type Layout } from './layout/layout';
 import { paintCriticalOnly, shownItems } from './criticalonly';
 import type { FitTextResult, FitTextScope } from './layout/fittext';
@@ -32,7 +32,9 @@ import { tintStrengthRow, type TintStrengthKit } from './lanetintui';
 import { hatchSection, type HatchKit } from './hatchui';
 import { commentSection, type CommentKit } from './commentui';
 import { canBeTransparent } from './layout/transparency';
-import { alignOf } from './layout/textalign';
+import { setPos } from './layout/textalign';
+import { createTextMove } from './textmove';
+import { placementRows } from './textplaceui';
 import { allFront, FRONT_HINT, frontMenuItem, setFront } from './frontui';
 import { inLine, styleOf } from './criticallines';
 import { datesMenuItem, datesRows } from './boxdatesui';
@@ -233,6 +235,21 @@ export function createEditor(host: EditorHost, sheet: HTMLElement, panel: HTMLEl
     },
   });
 
+  /** «Flytt teksten»: teksten i den valgte boksen dras dit den skal stå. */
+  const textMoveBar = document.querySelector<HTMLElement>('#textmove-bar');
+  const textMove = textMoveBar && createTextMove({
+    bar: textMoveBar,
+    accent: ACCENT,
+    getPlan: () => host.getPlan(),
+    layout: () => layoutNow,
+    commit: (fn) => commit(fn),
+    free: () => snapOff,
+    onChange: () => {
+      overlay();
+      syncTools();
+    },
+  });
+
   const syncTools = () => {
     toggle.setAttribute('aria-pressed', String(active));
     const label = toggle.querySelector('#edit-label');
@@ -247,6 +264,7 @@ export function createEditor(host: EditorHost, sheet: HTMLElement, panel: HTMLEl
     criticalBtn?.setAttribute('aria-pressed', String(critical.mode));
     sheet.classList.toggle('critical-mode', active && critical.mode);
     sheet.classList.toggle('follow-mode', active && (!!followPick || !!lanePick?.from || !!heightCopy?.from));
+    sheet.classList.toggle('textmove-mode', active && !!textMove?.id);
   };
 
   /** Tar vare på planen før en endring, så den kan angres. */
@@ -333,6 +351,7 @@ export function createEditor(host: EditorHost, sheet: HTMLElement, panel: HTMLEl
       }
       b.header = true;
       delete b.spanTo;
+      delete b.textLane;
       if (L && it?.kind === 'box' && ln) {
         if (b.top === undefined) b.top = lines(it.y - ln.top, L.unit);
         b.height = Math.max(b.height ?? 0, lines(it.h, L.unit) + 2);
@@ -356,6 +375,7 @@ export function createEditor(host: EditorHost, sheet: HTMLElement, panel: HTMLEl
       delete b.compactSpanEnd;
       if (on === false) {
         delete b.spanTo;
+        delete b.textLane;
         return;
       }
       const below = lanesFrom(pl, id);
@@ -582,6 +602,7 @@ export function createEditor(host: EditorHost, sheet: HTMLElement, panel: HTMLEl
     if (!plan || !step) return;
     endArrange();
     heightCopy?.end();
+    textMove?.end();
     to.push({ plan: snapshotOf(plan), settings: host.getSettings() });
     const prev = step.plan;
     host.setPlan(prev);
@@ -1199,6 +1220,22 @@ export function createEditor(host: EditorHost, sheet: HTMLElement, panel: HTMLEl
       { label: 'Gi andre bokser samme høyde …', icon: 'sameHeight', hint: 'Klikk boksene som skal bli like høye som denne. Får ikke teksten plass, havner den i callout. Esc avslutter.', onSelect: () => startHeightCopy(id) },
     ];
   };
+  /** «Flytt teksten …»: teksten i boksen dras, boksen står stille. */
+  const startTextMove = (id: string) => {
+    endFollowPick();
+    lanePick?.end();
+    heightCopy?.end();
+    if (critical.mode) setCriticalMode(false);
+    selected = id;
+    group = [];
+    buildPanel();
+    textMove?.start(id);
+  };
+  /** Kan teksten i boksen flyttes? Ikke milepæler, og ikke når teksten står i callout. */
+  const canMoveText = (id: string) => {
+    const it = layoutNow?.items.find((i) => i.id === id);
+    return it?.kind === 'box' && !!it.text && !it.callout;
+  };
   const startHeightCopy = (id: string) => {
     endFollowPick();
     lanePick?.end();
@@ -1623,6 +1660,24 @@ export function createEditor(host: EditorHost, sheet: HTMLElement, panel: HTMLEl
     );
     if (!ms) st.append(...datesRows(markKit, plan, [b], (v) => commit((pl) => setBoxDates(pl, [b.id], v))));
     if (layoutNow) st.append(...textSizeRow(b, layoutNow.textSizePt));
+    if (!ms) {
+      const it = layoutNow?.items.find((i) => i.id === b.id);
+      const vis = plan.lanes.filter((l) => l.shown && !l.hidden);
+      const from = vis.findIndex((l) => l.boxes.some((x) => x.id === b.id));
+      const to = vis.findIndex((l) => l.id === b.spanTo);
+      const through = b.spanTo !== undefined && from >= 0 && to >= from ? vis.slice(from, to + 1) : [];
+      st.append(
+        ...placementRows({ el, btn }, b, it?.kind === 'box' ? it : undefined, through, {
+          pos: (p) => change((x) => setPos(x, p)),
+          lane: (id) =>
+            change((x) => {
+              if (id) x.textLane = id;
+              else delete x.textLane;
+            }),
+          move: () => startTextMove(b.id),
+        }),
+      );
+    }
     commentSection(commentKit, b);
     if (ms) {
       // Utseende fra appen går foran det som er valgt i Project
@@ -1736,22 +1791,6 @@ export function createEditor(host: EditorHost, sheet: HTMLElement, panel: HTMLEl
       );
       // Tre valg trenger hele bredden, så navnet står over knappene
       sf.lastElementChild!.classList.replace('prop-inline', 'prop');
-      // Samme valg og navn som for fritekst, så teksten kan flyttes bort fra bokser som ligger foran
-      // Rotert tekst flyttes langs høyden i stedet; det synes når boksen er høyere enn teksten
-      const alignRow = () =>
-        b.rotation === 0
-          ? segmented<TextAlign>('Justering', alignOf(b), [['left', 'Venstre'], ['center', 'Midt'], ['right', 'Høyre']], (v) =>
-              change((x) => {
-                if (v === 'center') delete x.textAlign;
-                else x.textAlign = v;
-              }),
-            )
-          : segmented<'top' | 'middle' | 'bottom'>('Justering', b.textAt ?? 'middle', [['top', 'Oppe'], ['middle', 'Midt'], ['bottom', 'Nede']], (v) =>
-              change((x) => {
-                if (v === 'middle') delete x.textAt;
-                else x.textAt = v;
-              }),
-            );
       if (b.header || b.spanTo !== undefined)
         sf.append(
           switchRow('Fet skrift', !!b.bold, (v) =>
@@ -1761,8 +1800,7 @@ export function createEditor(host: EditorHost, sheet: HTMLElement, panel: HTMLEl
             }),
           ),
         );
-      if (b.spanTo === undefined) sf.append(alignRow());
-      if (b.header) sf.append(el('p', { class: 'hint' }, 'Teksten står øverst. Dra andre bokser inn i den; de flyttes med når du flytter overskriftsboksen.'));
+      if (b.header) sf.append(el('p', { class: 'hint' }, 'Dra andre bokser inn i den; de flyttes med når du flytter overskriftsboksen. Teksten plasseres under Tekst.'));
       if (b.spanTo !== undefined && plan) {
         const wrap = el('label', { class: 'prop prop-inline' });
         wrap.append(el('span', { class: 'prop-label' }, 'Ned til'));
@@ -1774,16 +1812,7 @@ export function createEditor(host: EditorHost, sheet: HTMLElement, panel: HTMLEl
         }
         sel.addEventListener('change', () => setSpan(b.id, sel.value));
         wrap.append(sel);
-        sf.append(
-          wrap,
-          segmented('Tekst', b.textMiddle ? 'middle' : 'top', [['top', 'Øverst'], ['middle', 'I midten']], (v) =>
-            change((x) => {
-              if (v === 'middle') x.textMiddle = true;
-              else delete x.textMiddle;
-            }),
-          ),
-        );
-        if (b.rotation === 0) sf.append(alignRow());
+        sf.append(wrap);
         if (b.spanEnd !== undefined) sf.append(lockedRow('Egen høyde, slutter inne i lanen', 'Fyll lanen', 'La boksen gå helt ned til bunnen av lanen', () => setSpan(b.id, b.spanTo!)));
         sf.append(el('p', { class: 'hint' }, 'Boksen går ned i lanene under uten å gjøre noen lane høyere. Den ligger bak de andre boksene, så de kan stå inni. Dra i den blå streken nederst for å endre høyden; den snapper til bunnen av hver lane.'));
       }
@@ -1935,6 +1964,7 @@ export function createEditor(host: EditorHost, sheet: HTMLElement, panel: HTMLEl
     }
     lanePick?.draw(g, L);
     heightCopy?.draw(g, L);
+    textMove?.draw(g, L);
     if (!critical.mode) areaEdit.draw(g);
     imageOverlay(g);
     svgNow.append(g);
@@ -2655,6 +2685,13 @@ export function createEditor(host: EditorHost, sheet: HTMLElement, panel: HTMLEl
     if (followPick) return pickFollowTarget(boxAt(e));
     if (lanePick?.from) return lanePick.click(laneAt(toMm(e.clientX, e.clientY).y)?.id ?? null);
     if (heightCopy?.from) return heightCopy.click(boxAt(e));
+    // Klikk utenfor boksen avslutter «Flytt teksten»
+    if (textMove?.id) {
+      const it = layoutNow?.items.find((i) => i.id === textMove.id);
+      const p = toMm(e.clientX, e.clientY);
+      if (!it || it.kind !== 'box' || p.x < it.x0 || p.x > it.x1 || p.y < it.y || p.y > it.y + it.h) textMove.end();
+      return;
+    }
     if (critical.mode) {
       const id = boxAt(e);
       const b = id ? findBox(host.getPlan()!, id) : null;
@@ -2722,7 +2759,11 @@ export function createEditor(host: EditorHost, sheet: HTMLElement, panel: HTMLEl
     const areaT = t.closest('.area-pt, .area-mid, .area-edge');
     const tipT = t.closest('.note-tip, .note-bend');
     const arrowG = t.closest('g.note-arrows > g[data-arrow]');
-    if (tipT && images.selected) d = tipDrag(images.selected, tipT.classList.contains('note-bend'));
+    if (textMove?.id) {
+      const p0 = toMm(e.clientX, e.clientY);
+      d = textMove.startDrag(p0.x, p0.y);
+      if (!d) return;
+    } else if (tipT && images.selected) d = tipDrag(images.selected, tipT.classList.contains('note-bend'));
     else if (arrowG) {
       // Et klikk på pilen velger teksten den kommer fra
       e.preventDefault();
@@ -3107,6 +3148,7 @@ export function createEditor(host: EditorHost, sheet: HTMLElement, panel: HTMLEl
         {
           items: [
             ...sameHeightItems(id),
+            ...(ms || !textMove || !canMoveText(id) ? [] : [{ label: 'Flytt teksten …', icon: 'textMove' as const, hint: 'Dra teksten dit du vil ha den i boksen. Den fester seg til ni punkter; hold Alt for å slippe den fritt. Esc avslutter.', onSelect: () => startTextMove(id) }]),
             ...(ms ? [] : [{ label: 'Standard høyde', icon: 'height' as const, hint: box.height ? 'Så høy som teksten krever.' : 'Boksen har allerede standard høyde.', disabled: !box.height, onSelect: () => commit((pl) => delete findBox(pl, id)!.height) }]),
             { label: 'Løsne', icon: 'pin', hint: !pinned(box) ? 'Boksen er ikke festet. Den festes når du drar den opp eller ned.' : 'Appen velger plassen i lanen igjen.', disabled: !pinned(box), onSelect: () => commit((pl) => unpinBox(findBox(pl, id)!)) },
           ],
@@ -3193,6 +3235,7 @@ export function createEditor(host: EditorHost, sheet: HTMLElement, panel: HTMLEl
       endFollowPick();
       lanePick?.end();
       heightCopy?.end();
+      textMove?.end();
       critical.stop();
       selected = null;
       selectedLane = null;
@@ -3263,11 +3306,17 @@ export function createEditor(host: EditorHost, sheet: HTMLElement, panel: HTMLEl
         return;
       }
     }
+    if (e.key === 'Enter' && !inField && textMove?.id) {
+      e.preventDefault();
+      textMove.end();
+      return;
+    }
     if (e.key === 'Escape') {
       if (inField) t.blur();
       else if (followPick) endFollowPick();
       else if (lanePick?.from) lanePick.end();
       else if (heightCopy?.from) heightCopy.end();
+      else if (textMove?.id) textMove.end();
       else if (critical.mode) setCriticalMode(false);
       else if (images.selected && images.mode !== 'none') setImageMode(images.mode);
       else select(null);
@@ -3383,6 +3432,7 @@ export function createEditor(host: EditorHost, sheet: HTMLElement, panel: HTMLEl
       endFollowPick();
       lanePick?.end();
       heightCopy?.end();
+      textMove?.end();
       past = [];
       future = [];
       dirty = false;
@@ -3428,6 +3478,7 @@ export function createEditor(host: EditorHost, sheet: HTMLElement, panel: HTMLEl
       endFollowPick();
       lanePick?.end();
       heightCopy?.end();
+      textMove?.end();
       snapshot();
       host.setPlan(p);
       selected = null;

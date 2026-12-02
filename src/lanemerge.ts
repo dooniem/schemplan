@@ -52,6 +52,8 @@ export function mergeLanes(plan: PlanFile, fromId: string, toId: string, offset 
   // Multi Lane-bokser som gikk ned til lanen som blir borte, går ned til den nye lanen hvis den ligger
   // under dem. Ellers blir de vanlige bokser.
   plan.lanes.forEach((l, i) => {
+    // Tekst som sto i lanen som blir borte, står i den nye lanen
+    for (const b of l.boxes) if (b.textLane === from.id) b.textLane = to.id;
     for (const b of l.boxes) if (b.spanTo === from.id) {
       if (toAt > i) b.spanTo = to.id;
       else dropSpan(b);
@@ -101,6 +103,7 @@ export function splitLane(plan: PlanFile, id: string): Box[] | null {
 
 function dropSpan(b: Box) {
   delete b.spanTo;
+  delete b.textLane;
   delete b.spanEnd;
   delete b.compactSpanEnd;
 }

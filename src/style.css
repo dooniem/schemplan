@@ -441,6 +441,19 @@ details summary { cursor: pointer; font-size: 13px; }
 #panel .group button { flex: 1 1 0; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 4px 4px; font-size: 12px; white-space: nowrap; }
 #panel .group button .pico { width: 13px; height: 13px; }
 #panel .group.stepper button { flex: 0 0 32px; font-size: 15px; line-height: 1; }
+/* Plassering av teksten: ni punkter som ankeret i et bildeprogram, navnet på valget ved siden av */
+#panel .place-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+#panel .place-grid { display: grid; grid-template-columns: repeat(3, 26px); grid-auto-rows: 22px; gap: 2px; padding: 2px; border-radius: 8px; background: var(--track); flex: none; }
+#panel .place-grid button { display: flex; align-items: center; justify-content: center; margin: 0; padding: 0; border: 1px solid transparent; border-radius: 5px; background: none; cursor: pointer; }
+#panel .place-grid button i { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); opacity: 0.55; }
+#panel .place-grid button:hover:not([aria-pressed='true'], :disabled) { background: var(--track-hover); }
+#panel .place-grid button:hover:not([aria-pressed='true'], :disabled) i { opacity: 1; }
+#panel .place-grid button[aria-pressed='true'] { background: var(--seg-on); border-color: var(--border); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
+#panel .place-grid button[aria-pressed='true'] i { width: 8px; height: 8px; background: var(--accent); opacity: 1; }
+#panel .place-grid button:disabled { cursor: not-allowed; }
+#panel .place-grid button:disabled i { opacity: 0.2; }
+#panel .place-grid button:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+#panel .place-name { font-size: 12px; color: var(--text); min-width: 0; }
 #panel .group.stepper .step-val { flex: 1; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-variant-numeric: tabular-nums; }
 .pswitch { display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; }
 .pswitch .mark-ico { width: 16px; height: 16px; margin-right: 8px; vertical-align: -3px; }
@@ -543,6 +556,7 @@ dialog.ask p { margin: 0 0 10px; font-size: 14px; line-height: 1.45; }
 #panel .crit-dot { width: 14px; height: 3px; border-radius: 2px; flex: none; }
 /* Velg boksen en egen boks skal følge */
 .sheet-host.follow-mode, .sheet-host.follow-mode g[data-id] { cursor: crosshair; }
+.sheet-host.textmove-mode, .sheet-host.textmove-mode g[data-id] { cursor: move; }
 .follow-acts { gap: 16px; }
 /* Kritisk linje: rød som linjen i planen, og fylt når du merker bokser */
 #critical-mode { --crit: #D00000; color: var(--crit); border-color: color-mix(in srgb, var(--crit) 55%, transparent); font-weight: 600; }
