@@ -225,8 +225,14 @@ export const TOPICS: HelpTopic[] = [
   {
     id: 'fremst', group: 'Bokser', title: 'Hvilken boks ligger foran',
     text: `Vanlige bokser ligger alltid foran overskrifts- og Multi Lane-bokser. Mellom overskrifts- og Multi Lane-boksene ligger den minste foran, så ingen boks gjemmes bak en større. ${ui('Tegn fremst')} i høyreklikkmenyen legger en boks over alt annet.`,
-    when: `Bruk ${ui('Tegn fremst')} når en boks skal ligge oppå andre bokser, for eksempel en loddrett boks over en overskriftsboks. Plassen i lanen endres ikke, bare hva som ligger øverst. Dekker boksen teksten i en annen boks, kan teksten der justeres til venstre eller høyre (${ui('Justering')} under Form i panelet).`,
-    words: 'foran bak bakerst fremst over under rekkefølge skjult gjemt dekker z justering venstre høyre midtstilt', see: ['overskrift', 'boksmeny'],
+    when: `Bruk ${ui('Tegn fremst')} når en boks skal ligge oppå andre bokser, for eksempel en loddrett boks over en overskriftsboks. Plassen i lanen endres ikke, bare hva som ligger øverst. Dekker boksen teksten i en annen boks, kan teksten der flyttes (se ${ui('Plassering av teksten')}).`,
+    words: 'foran bak bakerst fremst over under rekkefølge skjult gjemt dekker z justering venstre høyre midtstilt', see: ['overskrift', 'boksmeny', 'plassering'],
+  },
+  {
+    id: 'plassering', group: 'Bokser', title: 'Plassering av teksten',
+    text: `Velg en boks og klikk et av de ni punktene ved ${ui('Plassering')} under Tekst i panelet, for eksempel nederst til venstre. ${ui('Flytt teksten …')} (i panelet og høyreklikkmenyen) lar deg dra teksten dit du vil ha den. Den fester seg til de ni punktene; hold ${k('Alt')} for å slippe den fritt. ${k('Esc')} avslutter. I en Multi Lane-boks velger du også lanen teksten skal stå i (${ui('I lanen')}), eller drar teksten ned i lanen.`,
+    when: `Bruk det når teksten havner bak andre bokser, for eksempel slakk som ligger over andre aktiviteter. Plasseringen er en andel av plassen i boksen, så den holder når boksen blir større eller teksten tilpasses. Etter store endringer i planen kan det likevel lønne seg å se over den. Høyden har bare noe å si når boksen er høyere enn teksten. En overskriftsboks har teksten øverst eller nederst, så boksene inni aldri ligger over den.`,
+    words: 'plassering justering venstre høyre midtstilt øverst nederst oppe nede anker ni punkter flytte tekst dra tekst slakk bak gjemt skjult lane multi lane', see: ['fremst', 'overskrift', 'tekst'],
   },
   {
     id: 'hoyde', group: 'Bokser', title: 'Høyde og lik høyde',

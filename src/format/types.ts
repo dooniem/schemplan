@@ -427,8 +427,16 @@ export interface Box {
   transparency?: number;
   /** Justering av teksten i boksen (valgfritt). Uten er teksten midtstilt. Gjelder vannrett tekst, ikke callout. */
   textAlign?: TextAlign;
-  /** Rotert tekst i en boks som er høyere enn teksten: oppe eller nede (valgfritt). Uten står teksten i midten. */
+  /** Rotert tekst i en boks som er høyere enn teksten: oppe eller nede (valgfritt). Uten står teksten i midten. Erstattet av `textPos`, men leses fortsatt. */
   textAt?: 'top' | 'bottom';
+  /**
+   * Hvor teksten står i boksen, som andel av den ledige plassen: x fra venstre (0) til høyre (1), y fra
+   * øverst (0) til nederst (1) (valgfritt). Går foran `textAlign`, `textAt` og `textMiddle`.
+   * Overskriftsbokser har teksten øverst eller nederst. Gjelder ikke callout og milepæler.
+   */
+  textPos?: TextPos;
+  /** Multi Lane-boks: lanen (id) teksten står i, og `textPos.y` gjelder innenfor den lanen (valgfritt). */
+  textLane?: string;
   /** Tegnes over alle andre bokser, uansett type (valgfritt). Endrer ikke plassen i lanen. */
   front?: boolean;
   /** Skravering over fyllet, valgt i appen (valgfritt). Teksten får et felt uten streker rundt seg. */
@@ -549,3 +557,9 @@ export interface Task {
 
 /** Justering av tekst i en boks. */
 export type TextAlign = 'left' | 'center' | 'right';
+
+/** Plassering av tekst i en boks, som andel av den ledige plassen (0–1) sidelengs og i høyden. */
+export interface TextPos {
+  x: number;
+  y: number;
+}

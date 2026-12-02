@@ -19,7 +19,7 @@ import { seenFill, transparencyOf } from './transparency';
 import { boxHatch } from './hatch';
 import { boxProgressFill, type ProgressFill } from './progressfill';
 import { drawOrder } from './draworder';
-import { alignedText, alignOf, textAtOf } from './textalign';
+import { placedRotated, placedText, posOf } from './textalign';
 import { criticalLine, type CriticalLine } from './critical';
 import { CRITICAL_NUMBERS, inLine, styleOf } from '../criticallines';
 import { laneTint, tintStrengthOf, type LaneTint } from './lanetint';
@@ -137,8 +137,15 @@ export interface BoxItem {
   header?: boolean;
   /** Multi Lane-boks: går ned til bunnen av en lane lenger ned, uten å gjøre noen lane høyere. */
   span?: boolean;
-  /** Rotert tekst i en høyere boks: andelen av den ekstra høyden over teksten (0 oppe, 1 nede). Uten står den i midten. */
+  /** Teksten i en høyere boks: andelen av den ekstra høyden over teksten (0 oppe, 1 nede). Uten står den i midten. */
   textAt?: number;
+  /**
+   * Tekstfeltet: bredde og høyde på arket med luft rundt, og hvor mye ikonene tar av bredden til høyre.
+   * Brukes når teksten dras i boksen.
+   */
+  tsize?: { w: number; h: number; inset: number };
+  /** Multi Lane-boks: området i høyden teksten kan stå i (fra toppen av boksen), når den står i en bestemt lane. */
+  textRange?: [number, number];
   /** «Tegn fremst»: ligger over alle andre bokser og treffes først ved klikk. */
   front?: boolean;
   /** Gjennomsiktig fyll (0–1) på overskrifts- og Multi Lane-bokser. Uten er fyllet helt. */
@@ -399,6 +406,8 @@ interface Piece extends Variant {
   lock?: number;
   /** Overskriftsboks: bare tekstfeltet øverst (mm) stenger for bokser med fast plass. */
   band?: number;
+  /** Overskriftsboks med teksten nederst: tekstfeltet (mm) som må få plass under boksene inni. */
+  foot?: number;
   /** Plassert i Kompakt: flyttes ikke når tomrom tas bort. */
   stay?: boolean;
 }
@@ -409,7 +418,7 @@ interface Piece extends Variant {
  */
 export function packVariants(
   /** bx: selve boksen i bredden, uten callout. Brukes til å se hvilke bokser som står inne i en overskriftsboks. */
-  pieces: { alts: { fx0: number; fx1: number; h: number }[]; lock?: number; band?: number; bx?: [number, number] }[],
+  pieces: { alts: { fx0: number; fx1: number; h: number }[]; lock?: number; band?: number; foot?: number; bx?: [number, number] }[],
   gap = GAP,
   limit?: (fx0: number, fx1: number) => [number, number],
   /** Trapp: en løs brikke legges aldri over en løs brikke foran i rekken som den overlapper i tid. */
@@ -481,7 +490,7 @@ export function packVariants(
         if (k0 < h0x - 1e-6 || k1 > h1x + 1e-6 || lockAt[j]! < y0 - 1e-6 || lockAt[j]! >= y0 + h0 - 1e-6) continue;
         bottom = Math.max(bottom, out[j].y + (out[j].h ?? w.h));
       }
-      const need = bottom + PAD_Y - out[i].y;
+      const need = bottom + PAD_Y + (pieces[i].foot ?? 0) - out[i].y;
       if (need <= h0 + 1e-6) continue;
       out[i].h = need;
       placed[rectOf.get(i)!].y1 = out[i].y + need;
@@ -805,7 +814,7 @@ function layoutAt(file: PlanFile, opts: LayoutOptions, measure: Measure, scale: 
           return t === undefined ? Infinity : (tradeRank.get(t) ?? Infinity - 1);
         };
         work.sort((a, b) => (arrange.mode === 'trade' ? rankOf(a) - rankOf(b) : 0) || a.sortX - b.sortX || b.sortW - a.sortW);
-        const placed = packVariants(work.map((p) => ({ alts: p.alts ?? [p], lock: p.lock, band: p.band, bx: boxX(p) })), GAP, undefined, true);
+        const placed = packVariants(work.map((p) => ({ alts: p.alts ?? [p], lock: p.lock, band: p.band, foot: p.foot, bx: boxX(p) })), GAP, undefined, true);
         work.forEach((p, j) => {
           if (p.lock !== undefined) return;
           const top = Math.round((placed[j].y / lh) * 100) / 100;
@@ -814,7 +823,7 @@ function layoutAt(file: PlanFile, opts: LayoutOptions, measure: Measure, scale: 
         });
       } else if (work.some((p) => arrange.groups.has(p.item.id))) {
         // Overskriftsbokser har alltid fast plass: der den havnet, og boksene inni like langt ned som før
-        const placed = packVariants(work.map((p) => ({ alts: p.alts ?? [p], lock: p.lock, band: p.band })));
+        const placed = packVariants(work.map((p) => ({ alts: p.alts ?? [p], lock: p.lock, band: p.band, foot: p.foot })));
         work.forEach((p, j) => {
           const group = arrange.groups.get(p.item.id);
           if (!group) return;
@@ -826,7 +835,7 @@ function layoutAt(file: PlanFile, opts: LayoutOptions, measure: Measure, scale: 
       lanePieces[i] = [...work, ...kids];
     }
     const pieces = lanePieces[i];
-    const placed = packVariants(pieces.map((p) => ({ alts: p.alts ?? [p], lock: p.lock, band: p.band, bx: boxX(p) })));
+    const placed = packVariants(pieces.map((p) => ({ alts: p.alts ?? [p], lock: p.lock, band: p.band, foot: p.foot, bx: boxX(p) })));
     pieces.forEach((p, j) => {
       const v = (p.alts ?? [p])[placed[j].k];
       Object.assign(p, { item: v.item, fx0: v.fx0, fx1: v.fx1, h: v.h });
@@ -1024,7 +1033,7 @@ function layoutAt(file: PlanFile, opts: LayoutOptions, measure: Measure, scale: 
         let pl = base0;
         if (!fits) {
           const packAt = (order: number[]) => {
-            const r = packVariants(order.map((j) => ({ alts: pieces[j].alts ?? [pieces[j]], lock: pieces[j].lock, band: pieces[j].band, bx: boxX(pieces[j]) })), GAP, limit);
+            const r = packVariants(order.map((j) => ({ alts: pieces[j].alts ?? [pieces[j]], lock: pieces[j].lock, band: pieces[j].band, foot: pieces[j].foot, bx: boxX(pieces[j]) })), GAP, limit);
             const out = { k: new Array<number>(pieces.length), ys: new Array<number>(pieces.length), bad: false };
             order.forEach((j, n) => {
               out.k[j] = r[n].k;
@@ -1183,6 +1192,22 @@ function layoutAt(file: PlanFile, opts: LayoutOptions, measure: Measure, scale: 
   // Multi Lane-bokser går ned til bunnen av lanen de er satt til. Er den lanen skjult eller ligger
   // over boksen, brukes den nærmeste synlige lanen før den (minst boksens egen).
   const fileIndex = new Map(file.lanes.map((l, k) => [l.id, k]));
+  /**
+   * Multi Lane-boks fra lane i til j: teksten flyttes ned etter plasseringen, i hele boksen eller
+   * i lanen som er valgt for teksten. Er lanen for lav for teksten, går den så langt ned som trengs.
+   */
+  const placeSpanText = (it: BoxItem, box: Box, textH: number, i: number, j: number) => {
+    let r0 = 0;
+    let r1 = it.h;
+    const k = box.textLane ? lanes.findIndex((l, n) => n >= i && n <= j && l.id === box.textLane) : -1;
+    if (k >= 0) {
+      r0 = Math.min(Math.max(0, laneLayouts[k].top - it.y), Math.max(0, it.h - textH));
+      r1 = Math.min(it.h, Math.max(r0 + textH, laneLayouts[k].y1 - LANE_PAD - it.y));
+      it.textRange = [r0, r1];
+    }
+    const d = r0 + Math.max(0, r1 - r0 - textH) * posOf(box).y;
+    if (it.text) it.text.y += d;
+  };
   lanes.forEach((lane, i) => {
     for (const p of lanePieces[i]) {
       if (p.item.kind !== 'box' || !p.item.span) continue;
@@ -1199,7 +1224,7 @@ function layoutAt(file: PlanFile, opts: LayoutOptions, measure: Measure, scale: 
       const bottom = Math.min(end, laneLayouts[j].y1 - LANE_PAD, edgeBottom);
       const textH = p.item.h;
       p.item.h = Math.max(p.item.h, bottom - p.item.y);
-      if (box?.textMiddle && p.item.text) p.item.text.y += (p.item.h - textH) / 2;
+      if (box && p.item.text) placeSpanText(p.item, box, textH, i, j);
     }
   });
   // Bakgrunnsbokser først, den største bakerst, og «Tegn fremst» over alt
@@ -1530,9 +1555,12 @@ function buildPieces(
       // Datoraden står ved siden av teksten, så teksten får litt mindre plass i bredden
       lines = rotatedLines(nameLines, tw - 2 * PAD_X - (dt ? ds * LINE_HEIGHT : 0), bs, measure, box.height ? box.height * lh - 2 * PAD_Y - 1 : 0);
       item.h = Math.max(Math.max(widest(lines, bs, measure), dt ? measure(dt, ds) : 0) + 2 * PAD_Y + 1, marksH());
-      const at = textAtOf(box);
-      if (at !== undefined) item.textAt = at;
-      item.text = { x: bx0 + tw / 2, y: item.h / 2, lines: dt ? [...lines, dt] : lines, size: bs, color: textColor, anchor: 'middle', rotate: box.rotation, ...sub(lines.length, textColor, bg) };
+      // Linjene står side om side, så tekstblokken er like bred som linjene er høye til sammen
+      const pos = posOf(box);
+      const bw = linesHeight(lines.length + (dt ? 1 : 0), bs, dt ? 1 : 0, ds);
+      item.textAt = pos.y;
+      item.tsize = { w: bw + 2 * PAD_X, h: item.h, inset: inset() };
+      item.text = { x: placedRotated(pos.x, bx0, tw, PAD_X, bw), y: item.h / 2, lines: dt ? [...lines, dt] : lines, size: bs, color: textColor, anchor: 'middle', rotate: box.rotation, ...sub(lines.length, textColor, bg) };
       pieces.push({ item, fx0: bx0, fx1: bx1, h: item.h, sortX: bx0, sortW: w });
       continue;
     }
@@ -1572,7 +1600,11 @@ function buildPieces(
           if (best.m) item.marks = best.m;
           item.h = Math.max(h, marksH());
           const tw = w - inset();
-          item.text = { ...alignedText(alignOf(box), bx0, tw, PAD_X), y: firstBase(best.ls.length), lines, size: bs, color: textColor, ...(bold ? { bold } : {}), ...sub(best.ls.length, textColor, bg) };
+          const pos = posOf(box);
+          const bw = Math.max(widest(best.ls, bs, measure, bold), widest(best.dr, ds, measure));
+          item.textAt = pos.y;
+          item.tsize = { w: bw + 2 * PAD_X, h, inset: inset() };
+          item.text = { ...placedText(pos.x, bx0, tw, PAD_X, bw), y: firstBase(best.ls.length), lines, size: bs, color: textColor, ...(bold ? { bold } : {}), ...sub(best.ls.length, textColor, bg) };
         }
       }
     }
@@ -1639,14 +1671,17 @@ function buildPieces(
     if (box.spanTo !== undefined) {
       // Multi Lane-boks: bare tekstfeltet øverst tar plass i lanen. Høyden settes når lanene er lagt ut.
       Object.assign(p.item as BoxItem, { header: true, span: true, minH: p.item.h });
-      // Tekst i midten: da holdes bare kanten øverst av, og teksten flyttes når høyden er kjent
-      if (box.textMiddle) p.h = PAD_Y * 2;
+      // Teksten lenger ned: da holdes bare kanten øverst av, og teksten flyttes når høyden er kjent
+      if (posOf(box).y > 0 || box.textLane) p.h = PAD_Y * 2;
       continue;
     }
     if (box.header) {
       (p.item as BoxItem).header = true;
-      // Uten tekst stenger bare kanten øverst
-      p.band = box.text.trim() || datesShown(box, file) ? p.item.h : PAD_Y * 2;
+      // Uten tekst stenger bare kanten øverst. Teksten nederst: boksen blir så mye høyere enn innholdet.
+      const hasText = !!box.text.trim() || datesShown(box, file);
+      const foot = hasText && posOf(box).y > 0;
+      p.band = hasText && !foot ? p.item.h : PAD_Y * 2;
+      if (foot) p.foot = p.item.h;
     }
     const target = (box.height ?? 0) * lh;
     for (const v of p.alts ?? [p]) {
@@ -1710,13 +1745,13 @@ interface ArrangeRequest {
  * Ved lik høyde foretrekkes rekkefølgen som ligger nærmest tidligst først, så planen er lett å lese.
  * Gir null når ingen rekkefølge er lavere enn den vanlige. Brikker med fast plass står der de står.
  */
-export function tightestOrder<P extends { alts?: { fx0: number; fx1: number; h: number }[]; fx0: number; fx1: number; h: number; lock?: number; band?: number }>(pieces: P[], gap = GAP): P[] | null {
+export function tightestOrder<P extends { alts?: { fx0: number; fx1: number; h: number }[]; fx0: number; fx1: number; h: number; lock?: number; band?: number; foot?: number }>(pieces: P[], gap = GAP): P[] | null {
   const free = pieces.map((_, i) => i).filter((i) => pieces[i].lock === undefined);
   if (free.length < 2) return null;
   const fixed = pieces.map((_, i) => i).filter((i) => pieces[i].lock !== undefined);
   const height = (seq: number[]) => {
     const order = [...fixed, ...seq];
-    const placed = packVariants(order.map((i) => ({ alts: pieces[i].alts ?? [pieces[i]], lock: pieces[i].lock, band: pieces[i].band })), gap);
+    const placed = packVariants(order.map((i) => ({ alts: pieces[i].alts ?? [pieces[i]], lock: pieces[i].lock, band: pieces[i].band, foot: pieces[i].foot })), gap);
     return placed.reduce((m, r, j) => Math.max(m, r.y + (pieces[order[j]].alts ?? [pieces[order[j]]])[r.k].h), 0);
   };
   const rank = new Map(free.map((i, k) => [i, k]));

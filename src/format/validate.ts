@@ -345,6 +345,8 @@ export function validatePlan(input: string | unknown): ValidationResult {
           err(`${bp}.critical`, 'må være true, false eller en liste med linjenumre fra 1 til 3');
         for (const k of ['hidden', 'manual', 'header', 'loud', 'night', 'custom', 'textMiddle', 'bold', 'front', 'showDates'] as const) if (b[k] !== undefined && typeof b[k] !== 'boolean') err(`${bp}.${k}`, 'må være true eller false');
         if (b.textAt !== undefined && b.textAt !== 'top' && b.textAt !== 'bottom') err(`${bp}.textAt`, 'må være top eller bottom');
+        if (b.textPos !== undefined && !(isObj(b.textPos) && [b.textPos.x, b.textPos.y].every((v) => typeof v === 'number' && v >= 0 && v <= 1))) err(`${bp}.textPos`, 'må ha x og y fra 0 til 1');
+        if (b.textLane !== undefined && typeof b.textLane !== 'string') err(`${bp}.textLane`, 'må være id-en til en lane');
         if (b.textAlign !== undefined && !['left', 'center', 'right'].includes(b.textAlign as string)) err(`${bp}.textAlign`, 'må være left, center eller right');
         if (b.transparency !== undefined && !transparencyOk(b.transparency)) err(`${bp}.transparency`, 'må være et helt tall fra 0 til 90');
         if (b.hatch !== undefined) {
