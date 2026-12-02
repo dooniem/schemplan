@@ -9,6 +9,7 @@ import { loadNoteFont, NOTE_COLORS, NOTE_MAX_PAD, notePad, NOTE_DEFAULT, NOTE_FO
 import { cropTo, frameCenter, frameCorners, frameUv, FULL, handleAt, HANDLES, keepPoint, movePoint, naturalSize, newImage, normDeg, rectPoints, resetSize, resizeBy, rotateBy, rotateTo, storeImage, toSheet, type Handle, type PlacedImage, type Pt } from './layout/image';
 import { drawImage } from './render/svg';
 import { createNoteArrows } from './notearrow';
+import { clippedToSheet, makeRoom, sheetReach } from './sheetreach';
 import { imageFiles, readImage, type ReadImage } from './imagefile';
 import { findBox, type Swatch } from './editmodel';
 import { plainText } from './format/text';
@@ -574,7 +575,12 @@ export function createImageEdit(ed: ImageEditHost) {
   /** Rammen, håndtakene og beskjæringen for valgt bilde. Tegnes i markeringslaget, kommer ikke med i PDF. */
   const imageOverlay = (g: SVGGElement) => {
     const p = selectedImage ? placedOf(selectedImage) : null;
+    // Håndtakene kan nå utenfor arket mens et bilde er valgt
+    const svg = svgNow;
+    if (svg && layoutNow) sheetReach(svg, p ? p.id : null, layoutNow.width, layoutNow.height);
     if (!p || !layoutNow) return;
+    // Markeringslaget henges på arket rett etter denne funksjonen; da kan håndtakene måles
+    if (svg) queueMicrotask(() => makeRoom(svg, g));
     const k = mmPerPx();
     const add = (tag: string, attrs: Record<string, string | number>) => {
       const e = document.createElementNS(NS, tag);
@@ -588,8 +594,10 @@ export function createImageEdit(ed: ImageEditHost) {
     const at = (u: number, v: number) => toSheet(p, u, v);
     if (imageMode !== 'none') {
       // Hele bildet svakt bak, og det som blir igjen i full styrke oppå
-      drawImage(p, g, '-ghost', { full: true, opacity: 0.35 });
-      drawImage(p, g, '-sel');
+      // Bildeinnholdet utenfor arket vises ikke, bare rammen og håndtakene
+      const inside = clippedToSheet(g);
+      drawImage(p, inside, '-ghost', { full: true, opacity: 0.35 });
+      drawImage(p, inside, '-sel');
       add('polygon', { points: poly([at(0, 0), at(1, 0), at(1, 1), at(0, 1)]), fill: 'none', stroke: '#7F7F7F', 'stroke-width': 1, 'stroke-dasharray': '4 3', 'vector-effect': 'non-scaling-stroke' });
     }
     if (imageMode === 'crop') {
