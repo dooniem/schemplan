@@ -25,6 +25,7 @@ import { contentWords, createLanePick, laneName } from './lanepick';
 import { canTakeHeight, createHeightCopy, resultWords, sameHeight } from './heightcopy';
 import { createImageEdit } from './imageedit';
 import { createTradeUi } from './tradeui';
+import { buildCalendarPanel, CALENDAR_KEY, calendarAt, calendarRects } from './calendarui';
 import { createCriticalUi } from './criticalui';
 import { transparencyRow, type TransparencyKit } from './transparencyui';
 import { tintStrengthRow, type TintStrengthKit } from './lanetintui';
@@ -240,7 +241,7 @@ export function createEditor(host: EditorHost, sheet: HTMLElement, panel: HTMLEl
     undoBtn.disabled = !past.length;
     redoBtn.disabled = !future.length;
     const plan = host.getPlan();
-    resetAllBtn.disabled = !plan || (!plan.plan.layout.tradeColors && !plan.plan.layout.innerEdge && !plan.plan.layout.laneTitleScale && !plan.plan.layout.laneTitleWidth && !plan.plan.layout.legendItems && !plan.plan.layout.headerRightScale && !plan.plan.layout.legendScale && !plan.plan.layout.logoScale && !plan.plan.layout.markScale && !plan.lanes.some((l) => (isLaneEdited(l) && !l.manual) || l.boxes.some(isEdited)));
+    resetAllBtn.disabled = !plan || (!plan.plan.layout.tradeColors && !plan.plan.layout.innerEdge && !plan.plan.layout.laneTitleScale && !plan.plan.layout.laneTitleWidth && !plan.plan.layout.legendItems && !plan.plan.layout.headerRightScale && !plan.plan.layout.legendScale && !plan.plan.layout.calendarTextSize && !plan.plan.layout.logoScale && !plan.plan.layout.markScale && !plan.lanes.some((l) => (isLaneEdited(l) && !l.manual) || l.boxes.some(isEdited)));
     sheet.classList.toggle('editing', active);
     criticalBtn?.setAttribute('aria-pressed', String(critical.mode));
     sheet.classList.toggle('critical-mode', active && critical.mode);
@@ -1452,6 +1453,7 @@ export function createEditor(host: EditorHost, sheet: HTMLElement, panel: HTMLEl
     if (lg) return buildLaneGroupPanel(groupKit(), plan, lg);
     const lane = !b && selectedLane ? findLane(plan, selectedLane) : null;
     if (lane) return buildLanePanel(plan, lane);
+    if (!b && selectedTrade === CALENDAR_KEY && layoutNow) return buildCalendarPanel({ el, panelHead, section, sizeStepper, commit }, plan, layoutNow);
     if (!b && selectedTrade === FERIE_KEY) {
       panelHead('Ferie', 'Forklaringen nederst');
       return legendSection(plan, FERIE_KEY);
@@ -1502,6 +1504,7 @@ export function createEditor(host: EditorHost, sheet: HTMLElement, panel: HTMLEl
         ['Arket', [
           'Klikk et fag i forklaringen nederst for å endre fargen på alle boksene i faget, eller teksten i forklaringen. Høyreklikk for nytt fag, eller for å gi valgte bokser faget.',
           'Klikk overskriften for å endre den eller skrive en tekst øverst til høyre.',
+          'Klikk kalenderen øverst eller nederst for å gjøre teksten i den større eller mindre.',
         ]],
         ['Bilder', [
           'Høyreklikk hvor som helst på arket og velg «Sett inn bilde». Ctrl+V setter inn et bilde fra utklippstavlen, og du kan dra bildefiler inn på arket.',
@@ -1884,6 +1887,12 @@ export function createEditor(host: EditorHost, sheet: HTMLElement, panel: HTMLEl
       for (const [k, v] of Object.entries({ x: 1, y: 1, width: L.width - 2, height: L.headerBottom - 1.5, fill: 'none', stroke: ACCENT, 'stroke-width': 0.5, rx: 0.8 })) rect.setAttribute(k, String(v));
       g.append(rect);
     }
+    if (selectedTrade === CALENDAR_KEY)
+      for (const r of calendarRects(L)) {
+        const rect = document.createElementNS(NS, 'rect');
+        for (const [k, v] of Object.entries({ x: r.x - 0.5, y: r.y - 0.5, width: r.w + 1, height: r.h + 1, fill: 'none', stroke: ACCENT, 'stroke-width': 0.5, rx: 0.5 })) rect.setAttribute(k, String(v));
+        g.append(rect);
+      }
     if (le) {
       const rect = document.createElementNS(NS, 'rect');
       for (const [k, v] of Object.entries({ x: le.x - 0.8, y: le.y - 0.8, width: le.w + 1.6, height: le.h + 1.6, fill: 'none', stroke: ACCENT, 'stroke-width': 0.5, rx: 0.5 })) rect.setAttribute(k, String(v));
@@ -2481,6 +2490,9 @@ export function createEditor(host: EditorHost, sheet: HTMLElement, panel: HTMLEl
     return p.y < layoutNow.headerBottom && p.x >= 0 && p.x <= layoutNow.width;
   };
 
+  /** Klikk i kalenderen øverst eller nederst. */
+  const inCal = (e: MouseEvent) => active && !!layoutNow && calendarAt(layoutNow, toMm(e.clientX, e.clientY));
+
   /** Shift-klikk: legg til eller ta bort en boks fra valget. */
   const toggleInGroup = (id: string) => {
     const cur = group.length ? [...group] : selected ? [selected] : [];
@@ -2653,6 +2665,7 @@ export function createEditor(host: EditorHost, sheet: HTMLElement, panel: HTMLEl
     const legG = (e.target as Element | null)?.closest?.('g[data-legend]');
     if (legG) return selectTrade(legG.getAttribute('data-legend')!);
     if (!g && inHeader(e)) return selectHeader();
+    if (!g && inCal(e)) return selectTrade(CALENDAR_KEY);
     const id = boxAt(e);
     if (id && (e.shiftKey || e.ctrlKey || e.metaKey)) return toggleInGroup(id);
     const gb = id || lanePick?.from ? null : groupBarOf(e);
@@ -3007,6 +3020,13 @@ export function createEditor(host: EditorHost, sheet: HTMLElement, panel: HTMLEl
       ]);
       return;
     }
+    if (plan && calendarAt(L, p)) {
+      e.preventDefault();
+      ctx.open(e.clientX, e.clientY, 'Kalender', [
+        { items: [{ label: 'Endre tekststørrelse i kalenderen', icon: 'pencil', hint: 'Åpner kalenderen i panelet til høyre.', onSelect: () => selectTrade(CALENDAR_KEY) }] },
+      ]);
+      return;
+    }
     if (!plan) return;
     if (p.x < L.laneTitleX || p.x > L.plot.x1) return sheetMenu();
     const ln = laneAt(p.y);
@@ -3207,6 +3227,7 @@ export function createEditor(host: EditorHost, sheet: HTMLElement, panel: HTMLEl
     delete plan.plan.layout.legendItems;
     delete plan.plan.layout.headerRightScale;
     delete plan.plan.layout.legendScale;
+    delete plan.plan.layout.calendarTextSize;
     delete plan.plan.layout.logoScale;
     delete plan.plan.layout.markScale;
     host.redraw();
@@ -3379,7 +3400,7 @@ export function createEditor(host: EditorHost, sheet: HTMLElement, panel: HTMLEl
       buildPanel();
       syncTools();
     },
-    owns: (e) => (active && !!(e.target as Element | null)?.closest?.('g.images > g[data-image], g.note-arrows > g[data-arrow]')) || !!itemOf(e) || (e instanceof MouseEvent && !!boxAt(e)) || (active && e instanceof MouseEvent && e.shiftKey) || (active && !!(e.target as Element | null)?.closest?.('g[data-trade], g[data-legend]')) || (active && !!(e.target as Element | null)?.closest?.('.edit-handle')) || (e instanceof MouseEvent && (!!titleLaneOf(e) || inHeader(e))),
+    owns: (e) => (active && !!(e.target as Element | null)?.closest?.('g.images > g[data-image], g.note-arrows > g[data-arrow]')) || !!itemOf(e) || (e instanceof MouseEvent && !!boxAt(e)) || (active && e instanceof MouseEvent && e.shiftKey) || (active && !!(e.target as Element | null)?.closest?.('g[data-trade], g[data-legend]')) || (active && !!(e.target as Element | null)?.closest?.('.edit-handle')) || (e instanceof MouseEvent && (!!titleLaneOf(e) || inHeader(e) || inCal(e))),
     get active() {
       return active;
     },

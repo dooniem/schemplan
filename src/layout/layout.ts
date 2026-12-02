@@ -30,6 +30,7 @@ import { boxTrade, tradeColors } from '../trades';
 import { groupRuns } from '../lanegroup';
 import { milestoneRotation } from './milestone';
 import { holidaySpans, minHolidayDays } from './holidays';
+import { calendarPt, calendarStandardPt } from './calendartext';
 
 export interface LayoutOptions {
   orientation: Orientation;
@@ -299,6 +300,9 @@ export interface Layout {
   /** Standardstørrelsene i punkter, før egne valg: teksten til høyre og forklaringen. */
   headerRightBasePt: number;
   legendBasePt: number;
+  /** Standardstørrelsen på kalenderen, og størrelsen den har nå, i punkter. */
+  calendarBasePt: number;
+  calendarPt: number;
   /** Nedre kant av toppfeltet med overskrift, logo og tekst til høyre, i mm. */
   headerBottom: number;
   subtitle: TextBlock;
@@ -753,7 +757,9 @@ function layoutAt(file: PlanFile, opts: LayoutOptions, measure: Measure, scale: 
   // Excel-lik ukesvisning fordeler ukene på månedene slik Excel gjorde
   const axis: TimeAxis =
     !ny && builtAxis.mode === 'week' ? { ...builtAxis, columns: builtAxis.columns.map((c) => ({ ...c, monthLabel: c.excelMonth, monthYear: c.excelMonthYear })) } : builtAxis;
-  const calSize = base * 0.9;
+  // Kalenderen følger planens tekst, men krymper ikke under minste tekststørrelse, og kan ha egen størrelse
+  const calStdPt = calendarStandardPt(opts.textSizePt * scale, opts.textSizePt, opts.minTextPt ?? DEFAULT_MIN_TEXT_PT);
+  const calSize = calendarPt(file.plan.layout.calendarTextSize, calStdPt) * PT_TO_MM;
   const rowH = calSize * 1.8;
   // Månedsvisning: loddrette månedsnavn, raden må være høy nok til "Mai"/"Des"
   const colW = axis.columns.length ? (axis.x1 - axis.x0) / axis.columns.length : 0;
@@ -1332,6 +1338,8 @@ function layoutAt(file: PlanFile, opts: LayoutOptions, measure: Measure, scale: 
     headerRight,
     headerRightBasePt: rightBase / PT_TO_MM,
     legendBasePt: legendBase / PT_TO_MM,
+    calendarBasePt: calStdPt,
+    calendarPt: calSize / PT_TO_MM,
     headerBottom: TOP_MARGIN + headerH,
     subtitle,
     plot: { x0, x1, y0: plotTop, y1: plotBottom },

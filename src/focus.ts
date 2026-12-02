@@ -268,7 +268,8 @@ export function createFocus(
     }
     const p = toMm(e.clientX, e.clientY);
     const c = p && cellAt(p.x, p.y);
-    if (!c) return;
+    // I redigering velger klikket kalenderen for å endre tekststørrelsen, som med fagene
+    if (!c || isEditing()) return;
     let x0 = c.x0;
     let x1 = c.x1;
     // Shift utvider perioden som allerede er valgt
