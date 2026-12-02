@@ -1088,6 +1088,8 @@ const focusPick = () => ({ trades: focus.trades, marks: focus.marks, bothMarks: 
 // Samme nedtoning som på skjermen
 const DIM_OPACITY = 0.15;
 /** Lager PDF-en (hele planen, eller bare valgte fag) og filnavnet den foreslås lagret som. */
+/** Filnavnet til den anonyme kopien. Nøytralt, så det ikke røper prosjektet. */
+const ANON_NAME = 'anonymisert-plan_arbeidsfil.pdf';
 async function makePdf(variant: PdfVariant, pick?: TradePick, critical?: Set<string>, anonymous = false): Promise<{ pdf: Uint8Array; name: string; missing: Set<string> }> {
   if (!plan || !shown) throw new Error('Ingen plan er åpen');
   const sh = shown;
@@ -1098,8 +1100,7 @@ async function makePdf(variant: PdfVariant, pick?: TradePick, critical?: Set<str
   // Utkikken får perioden i filnavnet, så den ikke forveksles med hele planen
   const lookTag = lookWindow ? `_utkikk-${lookWindow.tag}` : '';
   const critTag = critical ? '_kritisk-linje' : '';
-  // Den anonyme kopien får et nøytralt navn, så filnavnet ikke røper prosjektet
-  const name = anonymous ? `anonymisert-plan${SUFFIX[variant]}.pdf` : `${baseName}${SUFFIX[variant]}${lookTag}${fileTag}${critTag}.pdf`;
+  const name = anonymous ? ANON_NAME : `${baseName}${SUFFIX[variant]}${lookTag}${fileTag}${critTag}.pdf`;
   // Appens valg følger med i planen, så arbeidsfilen åpnes likt igjen
   // Tekst deles med planen i stedet for å kopieres, så bildene ikke tar minne én gang til
   const saved: PlanFile = snapshotOf(plan);
@@ -1160,7 +1161,8 @@ async function makePdf(variant: PdfVariant, pick?: TradePick, critical?: Set<str
   if (anonymous) {
     const { anonymizePlan } = await import('./anonymize');
     await Promise.all((saved.plan.layout.images ?? []).flatMap((im) => (im.note ? [loadNoteFont(im.note)] : [])));
-    anonymizePlan(saved, { placeholder, renderNote });
+    // Ordene velges like brede som originalene i både vanlig og fet skrift, så lanes og bokser får samme høyde
+    anonymizePlan(saved, { placeholder, renderNote, widthOf: (t) => measure(t, 1) + measure(t, 1, true) });
     const v = viewOf(saved);
     const layout = computeLayout(v.plan, v.opts, measure);
     target = { layout, svg: renderPlan(layout) };
@@ -1200,10 +1202,13 @@ async function save(variant: PdfVariant, btn: HTMLButtonElement, pick?: TradePic
     // PDF-en lages før Lagre som-dialogen. Dialogen tømmer filen du velger med en gang, så feiler
     // noe etterpå, står du igjen med en tom arbeidsfil. Nå er PDF-en ferdig før filen røres.
     const picker = (window as unknown as { showSaveFilePicker?: (o: object) => Promise<FileSystemFileHandle> }).showSaveFilePicker;
+    const pdfOpts = (name: string) => ({ suggestedName: name, types: [{ description: 'PDF', accept: { 'application/pdf': ['.pdf'] } }] });
+    // Den anonyme kopien tar lengst tid å lage, så klikket gjelder ikke lenger når den er ferdig.
+    // Den er alltid en ny fil, så dialogen kan komme først uten at noe arbeid står i fare.
+    let handle: FileSystemFileHandle | null = anonymous && picker ? await picker(pdfOpts(ANON_NAME)) : again && variant === 'arbeidsfil' ? workHandle : null;
     const { pdf, name, missing } = await makePdf(variant, pick, critical, anonymous);
     const blob = new Blob([pdf as BlobPart], { type: 'application/pdf' });
-    const pickOpts = { suggestedName: name, types: [{ description: 'PDF', accept: { 'application/pdf': ['.pdf'] } }] };
-    let handle: FileSystemFileHandle | null = again && variant === 'arbeidsfil' ? workHandle : null;
+    const pickOpts = pdfOpts(name);
     if (picker && !handle) {
       try {
         handle = await picker(pickOpts);
@@ -1238,7 +1243,7 @@ async function save(variant: PdfVariant, btn: HTMLButtonElement, pick?: TradePic
       saveStatus.textContent += ` Disse tegnene finnes ikke i skriften og står som «?» i PDF-en: ${[...missing].slice(0, 12).join(' ')}.`;
       saveStatus.className = 'error small';
     }
-    if (anonymous) saveStatus.textContent = `Lagret ${handle?.name ?? name} (${kb} kB). Tekst og bilder er byttet ut; planen din er uendret.`;
+    if (anonymous) saveStatus.textContent = `Lagret ${handle?.name ?? name} (${kb} kB). Tekst og bilder er byttet ut; planen du har åpen, er uendret.`;
     if (variant === 'arbeidsfil' && !anonymous) {
       editor.markSaved();
       savedSettings = settingsNow();

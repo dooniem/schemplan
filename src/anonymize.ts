@@ -10,6 +10,8 @@ export interface AnonDeps {
   renderNote: (note: PlanNote) => { data: string; px: [number, number] };
   /** Tilfeldig tall i [0, 1). Ny verdi for hver kopi, så samme tekst ikke blir likt anonymisert to ganger. */
   random?: () => number;
+  /** Bredde på tekst i skriften; med den blir ordene like brede som originalene. */
+  widthOf?: WidthOf;
 }
 
 /**
@@ -27,7 +29,7 @@ const pickFrom = (ch: string, r: () => number) => {
   return set[Math.floor(r() * set.length)];
 };
 /** Gjøremål i kommentarer («[ ]» og «[x]») og nøkler i parentes («(none)», «(ferie)») står som de er. */
-const KEEP = /\[[ xX]\]/g;
+const KEEP = /^\[[ xX]\]$/;
 const isKey = (s: string) => /^\(.*\)$/.test(s);
 
 /** FNV-1a, så samme tekst gir samme erstatning innen én kopi. */
@@ -42,33 +44,52 @@ function rng(seed: number) {
   return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 2 ** 32);
 }
 
+/** Bytter tegnene i ett ord med tilfeldige av samme slag. Halve tegn (utenfor BMP) står, så lengden er lik. */
+function scrambleWord(w: string, r: () => number): string {
+  let t = '';
+  for (const ch of w.split('')) {
+    if (/\d/.test(ch)) t += String(Math.floor(r() * 10));
+    else if (/[a-zA-Z]/.test(ch)) t += pickFrom(ch, r);
+    else if (/\p{L}/u.test(ch)) t += pickFrom(ch === ch.toLowerCase() ? 'a' : 'A', r);
+    else t += ch;
+  }
+  return t;
+}
+
+/** Bredde på tekst i skriften, i vilkårlig enhet. Brukes til å finne ord som er like brede som originalen. */
+export type WidthOf = (s: string) => number;
+/** Antall forsøk per ord på å treffe originalbredden. */
+const TRIES = 200;
+
 /**
  * Lager en funksjon som bytter bokstaver og sifre med tilfeldige av samme slag (stor/liten bokstav, siffer).
  * Mellomrom, tegnsetting, «|», «*» og linjeskift står, så linjer, ordlengder og lengden på teksten er de samme.
- * Lik tekst gir lik erstatning, så fagnavn og koblinger mellom tekster stemmer i kopien.
+ * Med `widthOf` velges det av mange forsøk som er nærmest originalordet i bredde, så teksten brytes likt og
+ * bokser og lanes får samme høyde. Lik tekst gir lik erstatning, så fagnavn og koblinger mellom tekster stemmer.
  */
-export function scrambler(random: () => number = Math.random) {
+export function scrambler(random: () => number = Math.random, widthOf?: WidthOf) {
   const salt = Math.floor(random() * 2 ** 32);
   const seen = new Map<string, string>();
   const used = new Set<string>();
+  const word = (w: string, r: () => number) => {
+    if (!widthOf) return scrambleWord(w, r);
+    const target = widthOf(w);
+    let best = '';
+    let diff = Infinity;
+    for (let i = 0; i < TRIES && diff > 1e-6; i++) {
+      const c = scrambleWord(w, r);
+      const d = Math.abs(widthOf(c) - target);
+      if (d < diff) [best, diff] = [c, d];
+    }
+    return best;
+  };
   return (s: string): string => {
     const hit = seen.get(s);
     if (hit !== undefined) return hit;
     let out = s;
     for (let n = 0; n < 20; n++) {
       const r = rng(hash(s, salt + n));
-      const kept = [...s.matchAll(KEEP)].flatMap((m) => Array.from({ length: m[0].length }, (_, i) => m.index! + i));
-      const keep = new Set(kept);
-      let t = '';
-      for (let i = 0; i < s.length; i++) {
-        const ch = s[i];
-        if (keep.has(i)) t += ch;
-        else if (/\d/.test(ch)) t += String(Math.floor(r() * 10));
-        else if (/[a-zA-Z]/.test(ch)) t += pickFrom(ch, r);
-        else if (/\p{L}/u.test(ch)) t += pickFrom(ch === ch.toLowerCase() ? 'a' : 'A', r);
-        else t += ch;
-      }
-      out = t;
+      out = s.replace(/\[[ xX]\]|[\p{L}\d]+/gu, (m) => (KEEP.test(m) ? m : word(m, r)));
       // To ulike tekster skal ikke bli like (fagnavn er nøkler); prøv på nytt med et annet frø
       if (!used.has(out) || out === s) break;
     }
@@ -83,7 +104,7 @@ const mapKeys = <V>(rec: Record<string, V> | undefined, f: (k: string) => string
 
 /** Gjør planen anonym, på stedet. Bruk en kopi. */
 export function anonymizePlan(p: PlanFile, deps: AnonDeps): PlanFile {
-  const text = scrambler(deps.random);
+  const text = scrambler(deps.random, deps.widthOf);
   const trade = (s: string) => (isKey(s) ? s : text(s));
   const opt = (s: string | undefined) => (s === undefined ? s : text(s));
   const lay = p.plan.layout;
