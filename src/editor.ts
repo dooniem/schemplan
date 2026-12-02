@@ -47,6 +47,7 @@ import { MARK_KEYS, MARK_NAMES, markName, markOfKey, type MarkKind } from './lay
 import { dissolveLaneGroup, findGroup, groupLanes, groupOfLane, groupTargets, growLaneGroup, removeFromLaneGroup, settleLaneGroups } from './lanegroup';
 import { buildLaneGroupPanel, laneGroupItems, laneGroupMenu, type GroupKit } from './lanegroupui';
 import { imageFiles } from './imagefile';
+import { sheetReach } from './sheetreach';
 import { addDaysIso, bounds, BOX_PALETTE, copyBox, daysBetween, findBox, findLane, inHeaderBox, isEdited, isLaneEdited, keepLaneOriginal, keepOriginal, LANE_PALETTE, laneOf, lines, moveBox, moveLane, newBox, newLane, newMilestone, pasteBoxes, pinned, removeBox, removeLane, resetBoxInPlan, resetLane, snapshotOf, type Swatch, unpinBox } from './editmodel';
 import { plainText } from './format/text';
 import { formatLong } from './layout/dates';
@@ -1825,7 +1826,7 @@ export function createEditor(host: EditorHost, sheet: HTMLElement, panel: HTMLEl
     if (!svgNow || !layoutNow) return;
     svgNow.querySelector('g.edit-overlay.edit-marks')?.remove();
     paintCriticalOnly(svgNow, criticalView());
-    if (!active) return;
+    if (!active) return sheetReach(svgNow, null, layoutNow.width, layoutNow.height);
     const g = document.createElementNS(NS, 'g');
     g.setAttribute('class', 'edit-overlay edit-marks');
     g.setAttribute('pointer-events', 'none');
