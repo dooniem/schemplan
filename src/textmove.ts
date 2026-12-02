@@ -91,6 +91,13 @@ export function createTextMove(o: {
   let id: string | null = null;
   /** Der teksten havner når musen slippes, mens den dras. */
   let preview: { pos: TextPos; room: TextRoom } | null = null;
+  /** Alt-tasten i linjen øverst, som lyser mens den holdes nede. */
+  let altKey: HTMLElement | null = null;
+  const onAlt = (e: KeyboardEvent) => {
+    if (id !== null && altKey) altKey.classList.toggle('on', e.altKey);
+  };
+  window.addEventListener('keydown', onAlt);
+  window.addEventListener('keyup', onAlt);
 
   const name = (b: Box | null | undefined) => `«${(b && plainText(b.text.replace(/\|/g, ' '))) || 'Boks'}»`;
   const itemOf = (L: Layout) => {
@@ -104,7 +111,17 @@ export function createTextMove(o: {
     if (!b) return;
     id = bid;
     preview = null;
-    text.textContent = `Dra teksten i ${name(b)} dit du vil ha den. Den fester seg til ni punkter${b.spanTo !== undefined ? ' i lanen du slipper den i' : ''}; hold Alt for å slippe den fritt.`;
+    // To linjer: hva du gjør, og tastene. Alt lyser når den holdes nede.
+    const line = document.createElement('span');
+    line.textContent = `Dra teksten i ${name(b)} dit du vil ha den. Den fester seg til ni punkter${b.spanTo !== undefined ? ' i lanen du slipper den i' : ''}.`;
+    const keys = document.createElement('span');
+    keys.className = 'textmove-keys';
+    altKey = document.createElement('kbd');
+    altKey.textContent = 'Alt';
+    const esc = document.createElement('kbd');
+    esc.textContent = 'Esc';
+    keys.append(altKey, ' slipp fritt', esc, ' avslutt');
+    text.replaceChildren(line, keys);
     o.bar.hidden = false;
     o.onChange();
   };
