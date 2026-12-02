@@ -380,6 +380,12 @@ export const TOPICS: HelpTopic[] = [
     words: 'dele sende utskrift skriv ut png bilde fag zip kritiske teams powerpoint', see: ['lagre', 'fremhev'],
   },
   {
+    id: 'anonym', group: 'Lagre og dele', title: 'Anonymisert kopi',
+    text: `${ui('Lagre')} › ${ui('Lagre anonymisert kopi')} lagrer en arbeidsfil der all tekst er byttet med tilfeldige bokstaver av samme lengde, og bilder, logo og kommentarbilder er byttet med grå ruter. Datoer, farger, størrelser og plassering er som før. Planen du har åpen, endres ikke.`,
+    when: `Når noe ser feil ut og du vil vise det til andre uten å dele innholdet i planen. Åpne kopien selv først og sjekk at feilen fortsatt synes; tekstene er litt annerledes, så linjebrudd kan bli noe forskjellig.`,
+    words: 'anonym anonymisert kopi feil feilsøking dele skjule tekst sende inn', see: ['lagre'],
+  },
+  {
     id: 'oppdater', group: 'Lagre og dele', title: 'Oppdater fra Project',
     text: `Trykk ${ui('Update Existing file')} i Project og velg arbeidsfilen. Ny framdrift hentes, og alt du har endret, blir med.`,
     when: `Gjør det hver gang framdriften i Project er endret, i stedet for å lage en ny plan. ${ui('Endringer fra Project')} under ${ui('Vis på arket')} setter ramme rundt nye bokser og nye datoer, så du ser hva som er flyttet siden sist.`,

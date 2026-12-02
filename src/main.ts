@@ -12,6 +12,7 @@ import { arrangeLanes, computeLayout, DEFAULT_MIN_TEXT_PT, DEFAULT_TITLE_PT, fit
 import type { Paper } from './sheet';
 import { renderPlan } from './render/svg';
 import { canvasMeasure } from './render/measure';
+import { loadNoteFont, renderNote } from './note';
 import { createViewer } from './viewer';
 import { createSearch } from './search';
 import { plainText } from './format/text';
@@ -576,7 +577,7 @@ function showPlan(p: PlanFile, name: string, warnings: string[], note?: HTMLElem
   if (note) info.append(note);
   if (warnings.length) info.append(details(`${warnings.length} ting å se på`, [['', warnings]]));
   info.append(status, suggest, saveStatus);
-  for (const id of ['#print', '#save-menu', '#save-work', '#save-share', '#save-per-trade', '#copy-png', '#edit', '#search', '#view-data']) $<HTMLButtonElement>(id).disabled = false;
+  for (const id of ['#print', '#save-menu', '#save-work', '#save-share', '#save-per-trade', '#save-anon', '#copy-png', '#edit', '#search', '#view-data']) $<HTMLButtonElement>(id).disabled = false;
   draw();
 }
 
@@ -1087,7 +1088,7 @@ const focusPick = () => ({ trades: focus.trades, marks: focus.marks, bothMarks: 
 // Samme nedtoning som på skjermen
 const DIM_OPACITY = 0.15;
 /** Lager PDF-en (hele planen, eller bare valgte fag) og filnavnet den foreslås lagret som. */
-async function makePdf(variant: PdfVariant, pick?: TradePick, critical?: Set<string>): Promise<{ pdf: Uint8Array; name: string; missing: Set<string> }> {
+async function makePdf(variant: PdfVariant, pick?: TradePick, critical?: Set<string>, anonymous = false): Promise<{ pdf: Uint8Array; name: string; missing: Set<string> }> {
   if (!plan || !shown) throw new Error('Ingen plan er åpen');
   const sh = shown;
   const onlyTrades = pick?.trades ?? [];
@@ -1097,7 +1098,8 @@ async function makePdf(variant: PdfVariant, pick?: TradePick, critical?: Set<str
   // Utkikken får perioden i filnavnet, så den ikke forveksles med hele planen
   const lookTag = lookWindow ? `_utkikk-${lookWindow.tag}` : '';
   const critTag = critical ? '_kritisk-linje' : '';
-  const name = `${baseName}${SUFFIX[variant]}${lookTag}${fileTag}${critTag}.pdf`;
+  // Den anonyme kopien får et nøytralt navn, så filnavnet ikke røper prosjektet
+  const name = anonymous ? `anonymisert-plan${SUFFIX[variant]}.pdf` : `${baseName}${SUFFIX[variant]}${lookTag}${fileTag}${critTag}.pdf`;
   // Appens valg følger med i planen, så arbeidsfilen åpnes likt igjen
   // Tekst deles med planen i stedet for å kopieres, så bildene ikke tar minne én gang til
   const saved: PlanFile = snapshotOf(plan);
@@ -1154,12 +1156,42 @@ async function makePdf(variant: PdfVariant, pick?: TradePick, critical?: Set<str
     dropHidden(svg, critical);
     target = { layout, svg };
   }
+  // Anonym kopi: tekst og bilder byttes ut, og arket tegnes på nytt fra kopien
+  if (anonymous) {
+    const { anonymizePlan } = await import('./anonymize');
+    await Promise.all((saved.plan.layout.images ?? []).flatMap((im) => (im.note ? [loadNoteFont(im.note)] : [])));
+    anonymizePlan(saved, { placeholder, renderNote });
+    const v = viewOf(saved);
+    const layout = computeLayout(v.plan, v.opts, measure);
+    target = { layout, svg: renderPlan(layout) };
+  }
   const missing = new Set<string>();
   const pdf = await exportPdf(target.layout, target.svg, saved, variant, __APP_VERSION__, missing);
   return { pdf, name, missing };
 }
 
-async function save(variant: PdfVariant, btn: HTMLButtonElement, pick?: TradePick, again = false, critical?: Set<string>) {
+/** Grå plassholder med kryss for et bilde i den anonyme kopien. Tegnes lite; størrelsen på arket står i planen. */
+function placeholder([w, h]: [number, number]): string {
+  const k = Math.min(1, 240 / Math.max(w, h));
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(w * k));
+  c.height = Math.max(1, Math.round(h * k));
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#D9D9D9';
+  g.fillRect(0, 0, c.width, c.height);
+  g.strokeStyle = '#8C8C8C';
+  g.lineWidth = 2;
+  g.strokeRect(1, 1, c.width - 2, c.height - 2);
+  g.beginPath();
+  g.moveTo(0, 0);
+  g.lineTo(c.width, c.height);
+  g.moveTo(c.width, 0);
+  g.lineTo(0, c.height);
+  g.stroke();
+  return c.toDataURL('image/png');
+}
+
+async function save(variant: PdfVariant, btn: HTMLButtonElement, pick?: TradePick, again = false, critical?: Set<string>, anonymous = false) {
   if (!plan || !shown) return;
   btn.disabled = true;
   saveStatus.textContent = 'Lager PDF …';
@@ -1168,7 +1200,7 @@ async function save(variant: PdfVariant, btn: HTMLButtonElement, pick?: TradePic
     // PDF-en lages før Lagre som-dialogen. Dialogen tømmer filen du velger med en gang, så feiler
     // noe etterpå, står du igjen med en tom arbeidsfil. Nå er PDF-en ferdig før filen røres.
     const picker = (window as unknown as { showSaveFilePicker?: (o: object) => Promise<FileSystemFileHandle> }).showSaveFilePicker;
-    const { pdf, name, missing } = await makePdf(variant, pick, critical);
+    const { pdf, name, missing } = await makePdf(variant, pick, critical, anonymous);
     const blob = new Blob([pdf as BlobPart], { type: 'application/pdf' });
     const pickOpts = { suggestedName: name, types: [{ description: 'PDF', accept: { 'application/pdf': ['.pdf'] } }] };
     let handle: FileSystemFileHandle | null = again && variant === 'arbeidsfil' ? workHandle : null;
@@ -1206,7 +1238,8 @@ async function save(variant: PdfVariant, btn: HTMLButtonElement, pick?: TradePic
       saveStatus.textContent += ` Disse tegnene finnes ikke i skriften og står som «?» i PDF-en: ${[...missing].slice(0, 12).join(' ')}.`;
       saveStatus.className = 'error small';
     }
-    if (variant === 'arbeidsfil') {
+    if (anonymous) saveStatus.textContent = `Lagret ${handle?.name ?? name} (${kb} kB). Tekst og bilder er byttet ut; planen din er uendret.`;
+    if (variant === 'arbeidsfil' && !anonymous) {
       editor.markSaved();
       savedSettings = settingsNow();
       if (handle) workHandle = handle;
@@ -1296,6 +1329,7 @@ $<HTMLButtonElement>('#copy-png').addEventListener('click', async (e) => {
 });
 $<HTMLButtonElement>('#save-work').addEventListener('click', (e) => save('arbeidsfil', e.currentTarget as HTMLButtonElement));
 $<HTMLButtonElement>('#save-share').addEventListener('click', (e) => save('deling', e.currentTarget as HTMLButtonElement));
+$<HTMLButtonElement>('#save-anon').addEventListener('click', (e) => save('arbeidsfil', e.currentTarget as HTMLButtonElement, undefined, false, undefined, true));
 $<HTMLButtonElement>('#save-trades').addEventListener('click', (e) => save('deling', e.currentTarget as HTMLButtonElement, { ...focusPick(), mode: 'bare' }));
 $<HTMLButtonElement>('#save-critical').addEventListener('click', (e) => {
   const keep = editor.criticalView();
