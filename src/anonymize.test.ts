@@ -88,3 +88,16 @@ describe('anonymisert kopi', () => {
     expect(L.items.length).toBeGreaterThan(0);
   });
 });
+
+describe('like brede ord', () => {
+  // Grov skrift der smale og brede bokstaver har ulik bredde
+  const widthOf = (s: string) => [...s].reduce((w, c) => w + ('iltfjrI'.includes(c) ? 0.3 : 'mwMW'.includes(c) ? 0.9 : 0.55), 0);
+  it('velger ord som er like brede som originalen', () => {
+    const t = scrambler(Math.random, widthOf);
+    for (const s of ['Støp dekke akse 1–4', 'Montering av himling', 'MMM iii Wwl']) {
+      const out = t(s);
+      expect(out.length).toBe(s.length);
+      expect(widthOf(out)).toBeCloseTo(widthOf(s), 1);
+    }
+  });
+});

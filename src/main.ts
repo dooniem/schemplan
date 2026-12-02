@@ -1161,7 +1161,8 @@ async function makePdf(variant: PdfVariant, pick?: TradePick, critical?: Set<str
   if (anonymous) {
     const { anonymizePlan } = await import('./anonymize');
     await Promise.all((saved.plan.layout.images ?? []).flatMap((im) => (im.note ? [loadNoteFont(im.note)] : [])));
-    anonymizePlan(saved, { placeholder, renderNote });
+    // Ordene velges like brede som originalene i både vanlig og fet skrift, så lanes og bokser får samme høyde
+    anonymizePlan(saved, { placeholder, renderNote, widthOf: (t) => measure(t, 1) + measure(t, 1, true) });
     const v = viewOf(saved);
     const layout = computeLayout(v.plan, v.opts, measure);
     target = { layout, svg: renderPlan(layout) };
