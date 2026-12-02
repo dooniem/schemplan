@@ -4,7 +4,7 @@ import { computeLayout } from './layout';
 import { approxMeasure } from './text';
 import { validatePlan } from '../format/validate';
 import { resetBox } from '../editmodel';
-import { posOf, setPos } from './textalign';
+import { placedRotated, placedText, posOf, setPos } from './textalign';
 
 const o = {
   orientation: 'landscape' as const,
@@ -161,5 +161,22 @@ describe('plassering av teksten (textPos)', () => {
     resetBox(box);
     expect(box.textPos).toBeUndefined();
     expect(box.textLane).toBeUndefined();
+  });
+});
+
+describe('smal boks med rotert tekst', () => {
+  it('teksten står midt i boksen når linjene er bredere enn boksen', () => {
+    expect(placedRotated(0.5, 10, 4, 1, 6)).toBe(12);
+    expect(placedRotated(0, 10, 4, 1, 6)).toBe(12);
+    expect(placedRotated(0.5, 10, 20, 1, 6)).toBe(20);
+    expect(placedText(0.5, 10, 4, 1, 6)).toEqual({ x: 12, anchor: 'middle' });
+  });
+
+  it('eldre planer: rotert tekst uten valg står midt i boksen, også i smale bokser', () => {
+    const { p, box } = pick();
+    box.rotation = -90;
+    box.text = 'Gulvbehandling og mer tekst';
+    const { it, t } = textOf(p, box.id);
+    expect(t.x).toBeCloseTo(it.x0 + (it.x1 - it.x0 - (it.tsize?.inset ?? 0)) / 2, 6);
   });
 });
