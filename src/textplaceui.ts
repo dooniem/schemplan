@@ -1,5 +1,5 @@
 // Plassering av teksten i boksen i panelet: et rutenett med ni punkter (som ankeret i et bildeprogram),
-// lanen teksten står i for Multi Lane-bokser, og knappen som starter «Flytt teksten».
+// lanen teksten står i for Multi Lane-bokser, og knappen som starter «Flytt teksten fritt».
 import type { Box, Lane, TextPos } from './format/types';
 import type { BoxItem } from './layout/layout';
 import { GRID, posOf } from './layout/textalign';
@@ -70,7 +70,7 @@ export function placementRows(
   row.append(right);
   out.push(row);
 
-  out.push(k.btn('Flytt teksten …', 'textMove', on.move, 'Dra teksten dit du vil ha den i boksen. Den fester seg til de ni punktene; hold Alt for å slippe den fritt. Esc avslutter.', 'linkish'));
+  out.push(k.btn('Flytt teksten fritt …', 'textMove', on.move, 'Dra teksten dit du vil ha den i boksen, også mellom punktene. Esc avslutter.', 'linkish'));
   const why =
     b.spanTo !== undefined
       ? 'Står teksten bak andre bokser, velg lanen der det er ledig plass.'

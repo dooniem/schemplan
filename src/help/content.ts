@@ -230,7 +230,7 @@ export const TOPICS: HelpTopic[] = [
   },
   {
     id: 'plassering', group: 'Bokser', title: 'Plassering av teksten',
-    text: `Velg en boks og klikk et av de ni punktene ved ${ui('Plassering')} under Tekst i panelet, for eksempel nederst til venstre. ${ui('Flytt teksten …')} (i panelet og høyreklikkmenyen) lar deg dra teksten dit du vil ha den. Den fester seg til de ni punktene; hold ${k('Alt')} for å slippe den fritt. ${k('Esc')} avslutter. I en Multi Lane-boks velger du også lanen teksten skal stå i (${ui('I lanen')}), eller drar teksten ned i lanen.`,
+    text: `Velg en boks og klikk et av de ni punktene ved ${ui('Plassering')} under Tekst i panelet, for eksempel nederst til venstre. Skal teksten stå mellom punktene, velg ${ui('Flytt teksten fritt …')} (i panelet og høyreklikkmenyen) og dra den dit du vil. Nær et av punktene trekkes den dit; hold ${k('Alt')} for å slippe det. ${k('Esc')} avslutter. I en Multi Lane-boks velger du også lanen teksten skal stå i (${ui('I lanen')}), eller drar teksten ned i lanen.`,
     when: `Bruk det når teksten havner bak andre bokser, for eksempel slakk som ligger over andre aktiviteter. Plasseringen er en andel av plassen i boksen, så den holder når boksen blir større eller teksten tilpasses. Etter store endringer i planen kan det likevel lønne seg å se over den. Høyden har bare noe å si når boksen er høyere enn teksten. En overskriftsboks har teksten øverst eller nederst, så boksene inni aldri ligger over den.`,
     words: 'plassering justering venstre høyre midtstilt øverst nederst oppe nede anker ni punkter flytte tekst dra tekst slakk bak gjemt skjult lane multi lane', see: ['fremst', 'overskrift', 'tekst'],
   },
