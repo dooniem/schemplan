@@ -443,13 +443,13 @@ details summary { cursor: pointer; font-size: 13px; }
 #panel .group.stepper button { flex: 0 0 32px; font-size: 15px; line-height: 1; }
 /* Plassering av teksten: ni punkter som ankeret i et bildeprogram, navnet på valget ved siden av */
 #panel .place-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
-#panel .place-grid { display: grid; grid-template-columns: repeat(3, 26px); grid-auto-rows: 22px; gap: 2px; padding: 2px; border-radius: 8px; background: var(--track); flex: none; }
-#panel .place-grid button { display: flex; align-items: center; justify-content: center; margin: 0; padding: 0; border: 1px solid transparent; border-radius: 5px; background: none; cursor: pointer; }
-#panel .place-grid button i { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); opacity: 0.55; }
+#panel .place-grid { display: grid; grid-template-columns: repeat(3, 22px); grid-auto-rows: 16px; gap: 1px; padding: 2px; border-radius: 6px; background: var(--track); flex: none; }
+#panel .place-grid button { display: flex; align-items: center; justify-content: center; margin: 0; padding: 0; border: 1px solid transparent; border-radius: 4px; background: none; cursor: pointer; }
+#panel .place-grid button i { width: 4px; height: 4px; border-radius: 50%; background: var(--muted); opacity: 0.55; }
 #panel .place-grid button:hover:not([aria-pressed='true'], :disabled) { background: var(--track-hover); }
 #panel .place-grid button:hover:not([aria-pressed='true'], :disabled) i { opacity: 1; }
 #panel .place-grid button[aria-pressed='true'] { background: var(--seg-on); border-color: var(--border); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
-#panel .place-grid button[aria-pressed='true'] i { width: 8px; height: 8px; background: var(--accent); opacity: 1; }
+#panel .place-grid button[aria-pressed='true'] i { width: 6px; height: 6px; background: var(--accent); opacity: 1; }
 #panel .place-grid button:disabled { cursor: not-allowed; }
 #panel .place-grid button:disabled i { opacity: 0.2; }
 #panel .place-grid button:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
@@ -620,6 +620,12 @@ a.comment-link:hover { text-decoration-thickness: 2px; }
 .work { position: relative; }
 .focus-bar { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 8px; max-width: calc(100% - 32px); padding: 4px 6px 4px 12px; border: 1px solid var(--accent); border-radius: 8px; background: var(--surface); color: var(--text); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12); font-size: 13px; }
 .focus-bar[hidden] { display: none; }
+/* «Flytt teksten»: forklaringen på én linje og tastene under, så linjen ikke blir lang og tynn */
+#textmove-bar .textmove-text { display: flex; flex-direction: column; gap: 3px; max-width: 30em; padding: 3px 0; line-height: 1.35; }
+.textmove-keys { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+.textmove-keys kbd { font: inherit; font-size: 11px; padding: 0 5px; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; background: var(--bg); color: var(--text); }
+.textmove-keys kbd + kbd, .textmove-keys kbd:nth-of-type(2) { margin-left: 8px; }
+.textmove-keys kbd.on { border-color: var(--accent); background: var(--accent); color: #fff; }
 /* Slå sammen lanes: teksten brytes heller enn at linjen blir bredere enn arket */
 .lanemerge-bar .lanemerge-text { min-width: 0; }
 .lanemerge-bar select { flex: none; max-width: 14em; font: inherit; padding: 3px 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); }
