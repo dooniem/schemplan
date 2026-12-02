@@ -1,4 +1,4 @@
-// «Flytt teksten»: teksten i en boks dras dit den skal stå, uten at boksen flyttes.
+// «Flytt teksten fritt»: teksten i en boks dras dit den skal stå, uten at boksen flyttes.
 // Plasseringen lagres som andel av den ledige plassen (Box.textPos), så den holder når boksen
 // endrer størrelse eller teksten tilpasses. Multi Lane-bokser får i tillegg lanen teksten står i.
 import type { Box, PlanFile, TextPos } from './format/types';
@@ -50,16 +50,18 @@ export function centerOf(room: TextRoom, size: { w: number; h: number }, p: Text
 }
 
 /**
- * Plasseringen som gir tekstfeltet midten (cx, cy), festet til nærmeste av de ni punktene uten `free`.
- * Er det ikke plass å flytte på i en retning, beholdes `keep` der.
+ * Plasseringen som gir tekstfeltet midten (cx, cy). Teksten flyttes fritt, men trekkes til et av de ni
+ * punktene når den er nærmere enn `snap` mm (0: ingen tiltrekning). Er det ikke plass å flytte på i en
+ * retning, beholdes `keep` der.
  */
-export function posAt(room: TextRoom, size: { w: number; h: number }, cx: number, cy: number, keep: TextPos, free: boolean): TextPos {
+export function posAt(room: TextRoom, size: { w: number; h: number }, cx: number, cy: number, keep: TextPos, snap: number): TextPos {
   const fx = room.x1 - room.x0 - size.w;
   const fy = room.y1 - room.y0 - size.h;
   const frac = (v: number, span: number, was: number) => {
     if (span <= 0.05) return was;
     const f = Math.min(1, Math.max(0, v / span));
-    return free ? Math.round(f * 1000) / 1000 : snap3(f);
+    const near = snap3(f);
+    return Math.abs(f - near) * span <= snap + 1e-9 ? near : Math.round(f * 1000) / 1000;
   };
   return { x: frac(cx - size.w / 2 - room.x0, fx, keep.x), y: frac(cy - size.h / 2 - room.y0, fy, keep.y) };
 }
@@ -82,8 +84,8 @@ export function createTextMove(o: {
   layout: () => Layout | null;
   /** Endrer planen som ett angresteg. */
   commit: (fn: (plan: PlanFile) => void) => void;
-  /** Alt holdt nede: slipp hvor som helst. */
-  free: () => boolean;
+  /** Hvor nær et av de ni punktene (mm) teksten må være for å trekkes dit. 0 når Alt holdes nede. */
+  snap: () => number;
   /** Valget startet, sluttet eller dragningen flyttet seg: tegn merkingen på nytt. */
   onChange: () => void;
 }): TextMove {
@@ -113,14 +115,14 @@ export function createTextMove(o: {
     preview = null;
     // To linjer: hva du gjør, og tastene. Alt lyser når den holdes nede.
     const line = document.createElement('span');
-    line.textContent = `Dra teksten i ${name(b)} dit du vil ha den. Den fester seg til ni punkter${b.spanTo !== undefined ? ' i lanen du slipper den i' : ''}.`;
+    line.textContent = `Dra teksten i ${name(b)} dit du vil ha den${b.spanTo !== undefined ? ', også ned i en annen lane' : ''}. Nær et av punktene trekkes den dit.`;
     const keys = document.createElement('span');
     keys.className = 'textmove-keys';
     altKey = document.createElement('kbd');
     altKey.textContent = 'Alt';
     const esc = document.createElement('kbd');
     esc.textContent = 'Esc';
-    keys.append(altKey, ' slipp fritt', esc, ' avslutt');
+    keys.append(altKey, ' uten tiltrekning', esc, ' avslutt');
     text.replaceChildren(line, keys);
     o.bar.hidden = false;
     o.onChange();
@@ -151,7 +153,7 @@ export function createTextMove(o: {
       const rooms = it.span ? spanRooms(it, L.lanes) : [];
       const room = rooms.find((r) => cy >= r.y0 && cy <= r.y1) ?? (rooms.length ? (cy < rooms[0].y0 ? rooms[0] : rooms[rooms.length - 1]) : roomOf(it, b, L.lanes));
       // Lanen kan være lavere enn teksten: da står teksten øverst i den
-      const pos = posAt(room, size, cx, cy, was, o.free());
+      const pos = posAt(room, size, cx, cy, was, o.snap());
       if (header) pos.y = pos.y >= 0.5 ? 1 : 0;
       return { pos, room };
     };

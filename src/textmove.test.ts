@@ -12,17 +12,19 @@ describe('flytt teksten', () => {
     expect(centerOf(room, size, { x: 1, y: 1 })).toEqual({ x: 90, y: 45 });
   });
 
-  it('fester seg til nærmeste punkt, eller slippes fritt med Alt', () => {
+  it('flyttes fritt, men trekkes til et punkt når den er nær', () => {
     const keep = { x: 0.5, y: 0.5 };
-    expect(posAt(room, size, 80, 40, keep, false)).toEqual({ x: 1, y: 1 });
-    expect(posAt(room, size, 45, 8, keep, false)).toEqual({ x: 0.5, y: 0 });
-    expect(posAt(room, size, 30, 25, keep, true)).toEqual({ x: 0.25, y: 0.5 });
+    // 2 mm fra høyre kant og 3 mm fra bunnen, med tiltrekning på 2 mm
+    expect(posAt(room, size, 88, 42, keep, 2)).toEqual({ x: 1, y: 0.925 });
+    expect(posAt(room, size, 30, 25, keep, 2)).toEqual({ x: 0.25, y: 0.5 });
+    // Uten tiltrekning (Alt)
+    expect(posAt(room, size, 49, 25, keep, 0)).toEqual({ x: 0.488, y: 0.5 });
     // Utenfor boksen: helt i kanten
-    expect(posAt(room, size, -50, 999, keep, true)).toEqual({ x: 0, y: 1 });
+    expect(posAt(room, size, -50, 999, keep, 0)).toEqual({ x: 0, y: 1 });
   });
 
   it('beholder plasseringen der det ikke er plass å flytte', () => {
-    expect(posAt({ ...room, x1: 20 }, size, 0, 40, { x: 0.3, y: 0 }, false)).toEqual({ x: 0.3, y: 1 });
+    expect(posAt({ ...room, x1: 20 }, size, 0, 45, { x: 0.3, y: 0 }, 2)).toEqual({ x: 0.3, y: 1 });
   });
 
   it('Multi Lane: ett område per lane boksen går gjennom, uten luften i kanten', () => {

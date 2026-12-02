@@ -243,7 +243,8 @@ export function createEditor(host: EditorHost, sheet: HTMLElement, panel: HTMLEl
     getPlan: () => host.getPlan(),
     layout: () => layoutNow,
     commit: (fn) => commit(fn),
-    free: () => snapOff,
+    // Omtrent 8 skjermpunkter, uansett zoom
+    snap: () => (snapOff ? 0 : 8 * mmPerPx()),
     onChange: () => {
       overlay();
       syncTools();
@@ -3148,7 +3149,7 @@ export function createEditor(host: EditorHost, sheet: HTMLElement, panel: HTMLEl
         {
           items: [
             ...sameHeightItems(id),
-            ...(ms || !textMove || !canMoveText(id) ? [] : [{ label: 'Flytt teksten …', icon: 'textMove' as const, hint: 'Dra teksten dit du vil ha den i boksen. Den fester seg til ni punkter; hold Alt for å slippe den fritt. Esc avslutter.', onSelect: () => startTextMove(id) }]),
+            ...(ms || !textMove || !canMoveText(id) ? [] : [{ label: 'Flytt teksten fritt …', icon: 'textMove' as const, hint: 'Dra teksten dit du vil ha den i boksen. Nær et av de ni punktene trekkes den dit; hold Alt for å slippe det. Esc avslutter.', onSelect: () => startTextMove(id) }]),
             ...(ms ? [] : [{ label: 'Standard høyde', icon: 'height' as const, hint: box.height ? 'Så høy som teksten krever.' : 'Boksen har allerede standard høyde.', disabled: !box.height, onSelect: () => commit((pl) => delete findBox(pl, id)!.height) }]),
             { label: 'Løsne', icon: 'pin', hint: !pinned(box) ? 'Boksen er ikke festet. Den festes når du drar den opp eller ned.' : 'Appen velger plassen i lanen igjen.', disabled: !pinned(box), onSelect: () => commit((pl) => unpinBox(findBox(pl, id)!)) },
           ],
