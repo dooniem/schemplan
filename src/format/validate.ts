@@ -8,6 +8,7 @@ import { transparencyOk } from '../layout/transparency';
 import { tintStrengthOk, TINT_MAX, TINT_MIN } from '../layout/lanetint';
 import { isHatchDensity, isHatchPattern } from '../layout/hatch';
 import { barWidthOk, laneWidthOk, MAX_WIDTH_EM, MIN_WIDTH_EM } from '../layout/lanewidth';
+import { calendarSizeOk, CALENDAR_MAX_PT, CALENDAR_MIN_PT } from '../layout/calendartext';
 
 export interface ValidationResult {
   /** Satt når filen kan brukes. Advarsler kan likevel finnes. */
@@ -136,6 +137,7 @@ export function validatePlan(input: string | unknown): ValidationResult {
       if (lay.laneTitleScale !== undefined && !textScaleOk(lay.laneTitleScale, 3)) err('plan.layout.laneTitleScale', 'må være et tall fra 0,5 til 3');
       for (const k of ['headerRightScale', 'legendScale', 'logoScale', 'markScale'] as const)
         if (lay[k] !== undefined && !textScaleOk(lay[k])) err(`plan.layout.${k}`, 'må være et tall fra 0,5 til 2');
+      if (lay.calendarTextSize !== undefined && !calendarSizeOk(lay.calendarTextSize)) err('plan.layout.calendarTextSize', `må være et tall fra ${CALENDAR_MIN_PT} til ${CALENDAR_MAX_PT}`);
       if (lay.laneTitleWidth !== undefined && !laneWidthOk(lay.laneTitleWidth)) err('plan.layout.laneTitleWidth', `må være et tall fra ${MIN_WIDTH_EM} til ${MAX_WIDTH_EM}`);
       for (const k of ['title', 'headerRight'] as const) if (lay[k] !== undefined && typeof lay[k] !== 'string') err(`plan.layout.${k}`, 'må være tekst');
       if (lay.customMark !== undefined) {
