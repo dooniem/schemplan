@@ -241,7 +241,7 @@ export function createEditor(host: EditorHost, sheet: HTMLElement, panel: HTMLEl
     undoBtn.disabled = !past.length;
     redoBtn.disabled = !future.length;
     const plan = host.getPlan();
-    resetAllBtn.disabled = !plan || (!plan.plan.layout.tradeColors && !plan.plan.layout.innerEdge && !plan.plan.layout.laneTitleScale && !plan.plan.layout.laneTitleWidth && !plan.plan.layout.legendItems && !plan.plan.layout.headerRightScale && !plan.plan.layout.legendScale && !plan.plan.layout.calendarTextSize && !plan.plan.layout.logoScale && !plan.plan.layout.markScale && !plan.lanes.some((l) => (isLaneEdited(l) && !l.manual) || l.boxes.some(isEdited)));
+    resetAllBtn.disabled = !plan || (!plan.plan.layout.tradeColors && !plan.plan.layout.innerEdge && !plan.plan.layout.laneTitleScale && !plan.plan.layout.laneTitleWidth && !plan.plan.layout.legendItems && !plan.plan.layout.headerRightScale && !plan.plan.layout.legendScale && !plan.plan.layout.calendarTextSize && !plan.plan.layout.calendarBottomTextSize && !plan.plan.layout.logoScale && !plan.plan.layout.markScale && !plan.lanes.some((l) => (isLaneEdited(l) && !l.manual) || l.boxes.some(isEdited)));
     sheet.classList.toggle('editing', active);
     criticalBtn?.setAttribute('aria-pressed', String(critical.mode));
     sheet.classList.toggle('critical-mode', active && critical.mode);
@@ -1453,7 +1453,7 @@ export function createEditor(host: EditorHost, sheet: HTMLElement, panel: HTMLEl
     if (lg) return buildLaneGroupPanel(groupKit(), plan, lg);
     const lane = !b && selectedLane ? findLane(plan, selectedLane) : null;
     if (lane) return buildLanePanel(plan, lane);
-    if (!b && selectedTrade === CALENDAR_KEY && layoutNow) return buildCalendarPanel({ el, panelHead, section, sizeStepper, commit }, plan, layoutNow);
+    if (!b && selectedTrade === CALENDAR_KEY && layoutNow) return buildCalendarPanel({ el, panelHead, section, sizeStepper, switchRow, commit }, plan, layoutNow);
     if (!b && selectedTrade === FERIE_KEY) {
       panelHead('Ferie', 'Forklaringen nederst');
       return legendSection(plan, FERIE_KEY);
@@ -3228,6 +3228,7 @@ export function createEditor(host: EditorHost, sheet: HTMLElement, panel: HTMLEl
     delete plan.plan.layout.headerRightScale;
     delete plan.plan.layout.legendScale;
     delete plan.plan.layout.calendarTextSize;
+    delete plan.plan.layout.calendarBottomTextSize;
     delete plan.plan.layout.logoScale;
     delete plan.plan.layout.markScale;
     host.redraw();

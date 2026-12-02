@@ -303,6 +303,7 @@ export interface Layout {
   /** Standardstørrelsen på kalenderen, og størrelsen den har nå, i punkter. */
   calendarBasePt: number;
   calendarPt: number;
+  calendarBottomPt: number;
   /** Nedre kant av toppfeltet med overskrift, logo og tekst til høyre, i mm. */
   headerBottom: number;
   subtitle: TextBlock;
@@ -759,16 +760,10 @@ function layoutAt(file: PlanFile, opts: LayoutOptions, measure: Measure, scale: 
     !ny && builtAxis.mode === 'week' ? { ...builtAxis, columns: builtAxis.columns.map((c) => ({ ...c, monthLabel: c.excelMonth, monthYear: c.excelMonthYear })) } : builtAxis;
   // Kalenderen følger planens tekst, men krymper ikke under minste tekststørrelse, og kan ha egen størrelse
   const calStdPt = calendarStandardPt(opts.textSizePt * scale, opts.textSizePt, opts.minTextPt ?? DEFAULT_MIN_TEXT_PT);
-  const calSize = calendarPt(file.plan.layout.calendarTextSize, calStdPt) * PT_TO_MM;
-  const rowH = calSize * 1.8;
-  // Månedsvisning: loddrette månedsnavn, raden må være høy nok til "Mai"/"Des"
-  const colW = axis.columns.length ? (axis.x1 - axis.x0) / axis.columns.length : 0;
-  // Ny stil: vannrette månedsnavn når de får plass
-  const rotateMonths = axis.mode === 'month' && !(ny && measure('Aug', calSize, true) + 1.5 <= colW);
-  const monthRowH = rotateMonths ? Math.max(rowH, measure('Aug', calSize, true) + 2.5) : rowH;
-  const weekFit = axis.mode === 'week' ? fitWeekLabels(colW, calSize, rowH, measure) : undefined;
-  // Excel-lik ukesvisning har to rader: «Okt 28» og ukenummer
-  const calH = axis.mode === 'month' ? rowH + monthRowH : (ny ? rowH * 2 : rowH) + weekFit!.h;
+  // Kalenderen nederst kan ha egen størrelse; ellers samme som øverst
+  const calTop = calendarGeometry(calendarPt(file.plan.layout.calendarTextSize, calStdPt) * PT_TO_MM, axis, ny, measure);
+  const calBot = file.plan.layout.calendarBottomTextSize === undefined ? calTop : calendarGeometry(calendarPt(file.plan.layout.calendarBottomTextSize, calStdPt) * PT_TO_MM, axis, ny, measure);
+  const calH = calTop.h;
   const bottomCal = opts.showBottomCalendar ?? file.plan.calendar.bottomCalendar;
 
   // ---- Bokser og milepæler per lane ----
@@ -982,7 +977,7 @@ function layoutAt(file: PlanFile, opts: LayoutOptions, measure: Measure, scale: 
     return d >= axis.start && d < axis.end;
   })();
   const statusH = statusIn ? base * 0.85 * 1.35 + 0.6 : 0;
-  const fixedBottom = (bottomCal ? calH : 0) + ovH + legendH + BOTTOM_MARGIN;
+  const fixedBottom = (bottomCal ? calBot.h : 0) + ovH + legendH + BOTTOM_MARGIN;
   const natTop = TOP_MARGIN + headerH + statusH + calH;
   const natBottom = H - fixedBottom;
   // Egendefinert: kantene dratt i appen. Kalenderen står over det høyeste punktet på toppkanten,
@@ -1214,10 +1209,10 @@ function layoutAt(file: PlanFile, opts: LayoutOptions, measure: Measure, scale: 
   const plotBottom = y;
 
   // ---- Kalenderrader ----
-  const calendarTop = calendarRows(axis, plotTop - calH, rowH, monthRowH, calSize, measure, false, rotateMonths, ny, weekFit);
-  const calendarBottom = bottomCal ? calendarRows(axis, plotBottom, rowH, monthRowH, calSize, measure, true, rotateMonths, ny, weekFit) : [];
+  const calendarTop = calendarRows(axis, plotTop - calH, calTop.rowH, calTop.monthRowH, calTop.size, measure, false, calTop.rotateMonths, ny, calTop.weekFit);
+  const calendarBottom = bottomCal ? calendarRows(axis, plotBottom, calBot.rowH, calBot.monthRowH, calBot.size, measure, true, calBot.rotateMonths, ny, calBot.weekFit) : [];
   // Egendefinert: forklaringen står fast nederst, så det blir ledig plass når bunnkanten dras opp
-  const ovTop = (edges ? Math.max(plotBottom, natBottom) : plotBottom) + (bottomCal ? calH : 0) + 2;
+  const ovTop = (edges ? Math.max(plotBottom, natBottom) : plotBottom) + (bottomCal ? calBot.h : 0) + 2;
   let overview: Overview | null = null;
   const upcoming: TextBlock | null = la?.upcoming.length ? { x: x0, y: ovTop + legendSize, lines: [`Neste milepæler: ${la.upcoming.join('  ·  ')}`], size: legendSize, color: '#000000', anchor: 'start' } : null;
   if (la?.overview) {
@@ -1339,7 +1334,8 @@ function layoutAt(file: PlanFile, opts: LayoutOptions, measure: Measure, scale: 
     headerRightBasePt: rightBase / PT_TO_MM,
     legendBasePt: legendBase / PT_TO_MM,
     calendarBasePt: calStdPt,
-    calendarPt: calSize / PT_TO_MM,
+    calendarPt: calTop.size / PT_TO_MM,
+    calendarBottomPt: calBot.size / PT_TO_MM,
     headerBottom: TOP_MARGIN + headerH,
     subtitle,
     plot: { x0, x1, y0: plotTop, y1: plotBottom },
@@ -1971,6 +1967,20 @@ interface WeekFit {
     Er kolonnene for smale også til det, står de fortsatt loddrett, men bare for annenhver eller hver
     fjerde uke (uke 1 er alltid med). Loddrett gir flere numre enn liggende, siden et loddrett tall
     bare tar sifferhøyden i bredden. */
+/** Radhøyder og plassering av teksten i kalenderen for en tekststørrelse (i mm). */
+function calendarGeometry(size: number, axis: TimeAxis, ny: boolean, measure: Measure) {
+  const rowH = size * 1.8;
+  // Månedsvisning: loddrette månedsnavn, raden må være høy nok til "Mai"/"Des"
+  const colW = axis.columns.length ? (axis.x1 - axis.x0) / axis.columns.length : 0;
+  // Ny stil: vannrette månedsnavn når de får plass
+  const rotateMonths = axis.mode === 'month' && !(ny && measure('Aug', size, true) + 1.5 <= colW);
+  const monthRowH = rotateMonths ? Math.max(rowH, measure('Aug', size, true) + 2.5) : rowH;
+  const weekFit = axis.mode === 'week' ? fitWeekLabels(colW, size, rowH, measure) : undefined;
+  // Excel-lik ukesvisning har to rader: «Okt 28» og ukenummer
+  const h = axis.mode === 'month' ? rowH + monthRowH : (ny ? rowH * 2 : rowH) + weekFit!.h;
+  return { size, rowH, monthRowH, rotateMonths, weekFit, h };
+}
+
 function fitWeekLabels(colW: number, size: number, rowH: number, measure: Measure): WeekFit {
   const cw = colW - 0.4;
   if (measure('53', size) <= cw) return { size, step: 1, rotate: false, h: rowH };

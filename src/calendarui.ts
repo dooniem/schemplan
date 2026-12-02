@@ -27,31 +27,66 @@ interface CalendarKit {
   panelHead: (title: string, sub?: string) => void;
   section: (title: string) => HTMLElement;
   sizeStepper: (scaleNow: number | undefined, planPt: number, set: (s: number | undefined) => void, o?: { note?: string; std?: string; resetLabel?: string; resetTitle?: string; max?: number }) => HTMLElement[];
+  switchRow: (label: string, on: boolean, onChange: (v: boolean) => void, title?: string) => HTMLElement;
   commit: (fn: (pl: PlanFile) => void) => void;
 }
 
-/** Panelet for kalenderen: tekststørrelsen i punkter, med standarden som stopp og tilbakestilling. */
+const clampPt = (pt: number) => Math.min(CALENDAR_MAX_PT, Math.max(CALENDAR_MIN_PT, Math.round(pt * 2) / 2));
+
+/**
+ * Panelet for kalenderen: tekststørrelsen i punkter, med standarden som stopp og tilbakestilling.
+ * Som standard gjelder størrelsen både øverst og nederst. Med «Ulik størrelse» får kalenderen
+ * nederst sin egen størrelse (calendarBottomTextSize), som starter likt med den øverst.
+ */
 export function buildCalendarPanel(k: CalendarKit, plan: PlanFile, L: Layout): void {
-  const { el, panelHead, section, sizeStepper, commit } = k;
-  panelHead('Kalender', 'År, måneder og uker øverst og nederst');
+  const { el, panelHead, section, sizeStepper, switchRow, commit } = k;
+  const lay = plan.plan.layout;
+  const hasBottom = L.calendarBottom.length > 0;
+  const split = lay.calendarBottomTextSize !== undefined;
+  panelHead('Kalender', hasBottom ? 'År, måneder og uker øverst og nederst' : 'År, måneder og uker øverst');
   const std = L.calendarBasePt;
-  const own = plan.plan.layout.calendarTextSize;
   const fmt = (v: number) => v.toLocaleString('nb-NO', { maximumFractionDigits: 2 });
-  const s = section('Tekst');
-  s.append(
-    // Størrelsen lagres i punkter, så den står fast selv om planens tekst krymper eller vokser
-    ...sizeStepper(own === undefined ? undefined : own / std, std, (v) =>
+  const opts = {
+    note: 'Egen størrelse',
+    std: `standard er ${fmt(std)} pt`,
+    resetLabel: 'Standard',
+    resetTitle: 'Kalenderen følger planens tekst igjen',
+    max: Math.max(1, CALENDAR_MAX_PT / std),
+  };
+  // Størrelsen lagres i punkter, så den står fast selv om planens tekst krymper eller vokser
+  const topStepper = () =>
+    sizeStepper(lay.calendarTextSize === undefined ? undefined : lay.calendarTextSize / std, std, (v) =>
       commit((pl) => {
         if (v === undefined) delete pl.plan.layout.calendarTextSize;
-        else pl.plan.layout.calendarTextSize = Math.min(CALENDAR_MAX_PT, Math.max(CALENDAR_MIN_PT, Math.round(std * v * 2) / 2));
-      }), {
-      note: 'Egen størrelse',
-      std: `standard er ${fmt(std)} pt`,
-      resetLabel: 'Standard',
-      resetTitle: 'Kalenderen følger planens tekst igjen',
-      max: Math.max(1, CALENDAR_MAX_PT / std),
-    }),
-    el('p', { class: 'hint' }, own === undefined
+        else pl.plan.layout.calendarTextSize = clampPt(std * v);
+      }), opts);
+
+  let last: HTMLElement;
+  if (!split || !hasBottom) {
+    const s = (last = section('Tekst'));
+    s.append(...topStepper());
+    if (hasBottom)
+      s.append(switchRow('Ulik størrelse øverst og nederst', false, (on) =>
+        commit((pl) => {
+          if (on) pl.plan.layout.calendarBottomTextSize = clampPt(L.calendarPt);
+        }), 'Gir kalenderen nederst sin egen størrelse'));
+  } else {
+    section('Øverst').append(...topStepper());
+    const bottom = lay.calendarBottomTextSize!;
+    (last = section('Nederst')).append(
+      // Standard nederst er standardstørrelsen, men valget om ulik størrelse beholdes
+      ...sizeStepper(Math.abs(bottom - std) < 1e-3 ? undefined : bottom / std, std, (v) =>
+        commit((pl) => {
+          pl.plan.layout.calendarBottomTextSize = clampPt(std * (v ?? 1));
+        }), opts),
+      switchRow('Ulik størrelse øverst og nederst', true, (on) =>
+        commit((pl) => {
+          if (!on) delete pl.plan.layout.calendarBottomTextSize;
+        }), 'Slås den av, får kalenderen nederst samme størrelse som øverst'),
+    );
+  }
+  last.append(
+    el('p', { class: 'hint' }, lay.calendarTextSize === undefined && !split
       ? 'Følger teksten i planen, men blir ikke mindre enn minste tekststørrelse i Innstillinger › Tekst. Større kalender gir litt mindre plass til lanene.'
       : 'Står fast i punkter, uansett hvor mye planens tekst krymper for å få plass. Større kalender gir litt mindre plass til lanene.'),
   );

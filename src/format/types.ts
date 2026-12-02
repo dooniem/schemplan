@@ -98,6 +98,8 @@ export interface PlanSettings {
     legendScale?: number;
     /** Egen tekststørrelse i kalenderen øverst og nederst, i punkter. Uten: følger planens tekst. */
     calendarTextSize?: number;
+    /** Egen tekststørrelse i kalenderen nederst, i punkter. Uten: samme som øverst. */
+    calendarBottomTextSize?: number;
     /** Ikonene for høylytt arbeid og nattarbeid i forhold til standardstørrelsen (en tekstlinje). Lik for alle bokser. */
     markScale?: number;
     /** Start- og sluttdato som egen rad i alle boksene. Hver boks kan ha eget valg (Box.showDates). */

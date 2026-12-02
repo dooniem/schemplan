@@ -47,3 +47,24 @@ describe('kalenderens tekststørrelse', () => {
     expect(validatePlan(p).errors.some((e) => e.includes('calendarTextSize'))).toBe(true);
   });
 });
+
+describe('ulik størrelse øverst og nederst', () => {
+  it('nederst følger øverst, til den får egen størrelse', () => {
+    const p = testplan();
+    p.plan.calendar.bottomCalendar = true;
+    const opts = { orientation: 'landscape', heightMode: 'fill', textSizePt: 9, fitToSheet: false, style: 'ny', showBottomCalendar: true } as const;
+    p.plan.layout.calendarTextSize = 12;
+    const A = computeLayout(p, opts, approxMeasure);
+    expect(A.calendarBottomPt).toBeCloseTo(12);
+    p.plan.layout.calendarBottomTextSize = 8;
+    expect(validatePlan(p).errors).toEqual([]);
+    const B = computeLayout(p, opts, approxMeasure);
+    expect(B.calendarPt).toBeCloseTo(12);
+    expect(B.calendarBottomPt).toBeCloseTo(8);
+    expect(B.calendarBottom.some((r) => Math.abs(r.size / PT_TO_MM - 8) < 1e-6)).toBe(true);
+    // Lavere kalender nederst gir mer plass til planen
+    expect(B.plot.y1).toBeGreaterThan(A.plot.y1);
+    p.plan.layout.calendarBottomTextSize = 2;
+    expect(validatePlan(p).errors.some((e) => e.includes('calendarBottomTextSize'))).toBe(true);
+  });
+});
