@@ -7,7 +7,7 @@ import { BASELINE_GAP, BASELINE_TICK } from './layout/progress';
 const NS = 'http://www.w3.org/2000/svg';
 const ACCENT = '#1F5FBF';
 /** Hvor nær streken musen må være, i mm på arket. */
-const HIT = 0.75;
+const HIT = 0.9;
 
 /** Baseline-streken nærmest punktet (mm på arket), eller null når ingen er nær nok. */
 export function baselineAt(marks: ProgressMark[], x: number, y: number): ProgressMark | null {

@@ -16,15 +16,23 @@ const el = (tag: string, attrs: Record<string, string | number>, parent: Element
 /** Tykkelsene i mm: tynn klamme, klamme i boksens farge, og avviket. Fokus tegner alt kraftigere. */
 const WIDTH = { thin: 0.25, color: 0.6, slipLine: 0.3, slip: 0.6, focus: 0.8 };
 
+/** Hvor mye klammen trekkes inn i hver ende, så klammer fra bokser side om side ikke flyter sammen. */
+const INSET = 0.25;
+
 /**
- * Tegn baseline for én boks. Med avvik står klammen i mørk grå, og strekket fra baseline-slutt til der
- * boksen slutter nå er rødt (senere) eller grønt (tidligere), med en kort strek opp til boksens slutt.
+ * Tegn baseline for én boks. Med avvik står klammen i mørk grå (i fokus: boksens farge), og avviket
+ * tegnes som en egen klamme rett under: fra der boksen slutter nå (strek opp til boksens hjørne) til
+ * baseline-slutt (strek opp til baseline-klammen). Rødt når boksen slutter senere, grønt når tidligere.
+ * Begge endene henger fast i sin egen boks, så avvik fra bokser side om side ikke leses som én strek.
  */
 export function drawBaseline(m: ProgressMark, parent: Element, style: BaselineStyle, focus = false): void {
   const b = m.base;
   if (!b) return;
   const by = m.y + m.h + BASELINE_GAP;
-  const d = `M${r(b.x0)} ${r(by - BASELINE_TICK)} L${r(b.x0)} ${r(by)} L${r(b.x1)} ${r(by)} L${r(b.x1)} ${r(by - BASELINE_TICK)}`;
+  const inset = b.x1 - b.x0 > INSET * 4 ? INSET : 0;
+  const x0 = b.x0 + inset;
+  const x1 = b.x1 - inset;
+  const d = `M${r(x0)} ${r(by - BASELINE_TICK)} L${r(x0)} ${r(by)} L${r(x1)} ${r(by)} L${r(x1)} ${r(by - BASELINE_TICK)}`;
   const withSlip = focus || style === 'deviation';
   const color = focus || style === 'color' ? b.color : style === 'deviation' ? '#303030' : '#404040';
   const width = focus ? WIDTH.focus : style === 'color' ? WIDTH.color : style === 'deviation' ? WIDTH.slipLine : WIDTH.thin;
@@ -33,10 +41,12 @@ export function drawBaseline(m: ProgressMark, parent: Element, style: BaselineSt
   const s = b.slip;
   const c = s.late ? LATE_COLOR : EARLY_COLOR;
   const w = focus ? WIDTH.focus : WIDTH.slip;
-  el('line', { 'data-for': m.id, class: 'baseline-slip', x1: r(s.x0), x2: r(s.x1), y1: r(by), y2: r(by), stroke: c, 'stroke-width': w }, parent);
-  // Kort strek opp til der boksen slutter nå (senere: høyre ende, tidligere: venstre ende)
+  // Avviket ligger rett under baseline-klammen, så den beholder fargen sin
+  const sy = by + width / 2 + w / 2 + 0.15;
   const xNow = s.late ? s.x1 : s.x0;
-  el('line', { 'data-for': m.id, class: 'baseline-slip', x1: r(xNow), x2: r(xNow), y1: r(m.y + m.h), y2: r(by + w / 2), stroke: c, 'stroke-width': 0.2 }, parent);
+  const xBase = s.late ? Math.max(x0, Math.min(x1, s.x0)) : Math.max(x0, Math.min(x1, s.x1));
+  const sd = `M${r(xNow)} ${r(m.y + m.h)} L${r(xNow)} ${r(sy)} L${r(xBase)} ${r(sy)} L${r(xBase)} ${r(by)}`;
+  el('path', { 'data-for': m.id, class: 'baseline-slip', d: sd, fill: 'none', stroke: c, 'stroke-width': w, 'stroke-linejoin': 'miter' }, parent);
 }
 
 /** Forklaringen for avviket: en kort grå klamme med rød eller grønn ende. */
