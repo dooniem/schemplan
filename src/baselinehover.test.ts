@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { baselineAt } from './baselinehover';
 import type { ProgressMark } from './layout/layout';
 
-const mark = (id: string, y: number, x0: number, x1: number): ProgressMark => ({ id, x0: 10, x1: 50, y, h: 5, done: null, xDone: 10, base: { x0, x1, start: '2027-01-01', finish: '2027-02-01' } });
+const mark = (id: string, y: number, x0: number, x1: number): ProgressMark => ({ id, x0: 10, x1: 50, y, h: 5, done: null, xDone: 10, base: { x0, x1, start: '2027-01-01', finish: '2027-02-01', color: '#404040', slip: null } });
 
 describe('baselineAt', () => {
   const marks = [mark('a', 10, 20, 60), mark('b', 20, 0, 30)];

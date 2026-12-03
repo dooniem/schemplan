@@ -31,6 +31,7 @@ import { groupRuns } from '../lanegroup';
 import { milestoneRotation } from './milestone';
 import { holidaySpans, minHolidayDays } from './holidays';
 import { calendarPt, calendarStandardPt } from './calendartext';
+import { baselineColor, boxBaseline, type BaselineStyle, BASELINE_KEYS, BASELINE_LEGEND, slipKinds } from './baseline';
 
 export interface LayoutOptions {
   orientation: Orientation;
@@ -248,7 +249,7 @@ export interface LegendEntry {
   trade?: string;
   label: TextBlock;
   /** Symbolforklaring i stedet for fagfarge (bare i ny stil). */
-  symbol?: 'diamond' | 'flag' | 'holiday' | 'new' | 'moved' | 'progress' | MarkKind;
+  symbol?: 'diamond' | 'flag' | 'holiday' | 'new' | 'moved' | 'progress' | 'baseLate' | 'baseEarly' | MarkKind;
   /** Nøkkelen i plan.layout.legendItems: fagnavnet, eller FERIE_KEY. */
   key: string;
 }
@@ -285,7 +286,16 @@ export interface ProgressMark {
   /** Der fremdriften står (mm), regnet i arbeidstid fra boksens start, som fremdriftsfronten. */
   xDone: number;
   /** Baseline fra første baseline-start til siste baseline-slutt, når det vises og finnes. */
-  base: { x0: number; x1: number; start: string; finish: string } | null;
+  base: {
+    x0: number;
+    x1: number;
+    start: string;
+    finish: string;
+    /** Streken i boksens farge (plan.layout.baselineStyle = 'color'). */
+    color: string;
+    /** Fra baseline-slutt til slutten nå, når de er ulike. late: boksen slutter senere enn baseline. */
+    slip: { x0: number; x1: number; late: boolean } | null;
+  } | null;
   /** Multi Lane-boks: stripen tegnes sammen med boksen, bak boksene som ligger oppå den. */
   behind?: boolean;
   /** Fremdriften vises også som felt i boksen (BoxItem.progressFill), i tillegg til stripen. */
@@ -350,6 +360,8 @@ export interface Layout {
   changes: ChangeMark[];
   /** Fremdrift i boksene og baseline under dem, når det er slått på. */
   progress: ProgressMark[];
+  /** Hvordan baseline tegnes (plan.layout.baselineStyle). */
+  baselineStyle: BaselineStyle;
   /** Linjen for i dag (midt på dagen), når den er slått på og dagen er i kalenderen. */
   todayX: number | null;
   /** x for midten av en dag (YYYY-MM-DD), eller null når dagen ikke er med i kalenderen. */
@@ -901,8 +913,11 @@ function layoutAt(file: PlanFile, opts: LayoutOptions, measure: Measure, scale: 
     const lay = file.plan.layout;
     const pct = new Map(file.tasks.map((t) => [t.uid, t.percentComplete]));
     const anyDone = !!lay.showProgress && lay.progressStyle === 'fill' && file.lanes.some((l) => l.shown && !l.hidden && l.boxes.some((b) => b.shown && !b.hidden && !b.resolved?.isMilestone && (b.taskIds ?? []).some((id) => (pct.get(id) ?? 0) > 0)));
-    const symbolEntries: { name: string; symbol: 'holiday' | 'new' | 'moved' | 'progress' | MarkKind; key: string }[] = [
+    const slips = lay.showBaseline && lay.baselineStyle === 'deviation' ? slipKinds(file) : { late: false, early: false };
+    const symbolEntries: { name: string; symbol: 'holiday' | 'new' | 'moved' | 'progress' | 'baseLate' | 'baseEarly' | MarkKind; key: string }[] = [
       ...(anyDone ? [{ name: 'Ferdig', symbol: 'progress' as const, key: PROGRESS_KEY }] : []),
+      // Avvik mot baseline forklares når det vises, så rødt og grønt ikke må gjettes
+      ...(['late', 'early'] as const).filter((k) => slips[k]).map((k) => ({ name: BASELINE_LEGEND[k], symbol: k === 'late' ? ('baseLate' as const) : ('baseEarly' as const), key: BASELINE_KEYS[k] })),
       ...MARK_KINDS.filter((k) => usedMarks.has(k)).map((k) => ({ name: markName(k, file.plan.layout.customMark?.name), symbol: k, key: MARK_KEYS[k] })),
       // Ruter og flagg betyr ulike ting fra plan til plan, så de navngis ikke i legenden
       ...(ny && spans.length ? [{ name: 'Ferie', symbol: 'holiday' as const, key: FERIE_KEY }] : []),
@@ -1387,6 +1402,7 @@ function layoutAt(file: PlanFile, opts: LayoutOptions, measure: Measure, scale: 
     changes: changeMarks(items, changeOf, axis),
     todayX: opts.today ? xOfDate(opts.today) : null,
     progress,
+    baselineStyle: file.plan.layout.baselineStyle ?? 'thin',
     images,
     arrows: placeArrows(file.plan.layout.images ?? [], images, W, H, (id) => {
       const it = items.find((i) => i.id === id);
@@ -2272,13 +2288,17 @@ function progressMarks(items: Item[], file: PlanFile, axis: TimeAxis): ProgressM
     if (!ts.length) continue;
     const done = showDone ? Math.min(1, Math.max(0, ts.reduce((s, t) => s + t.percentComplete, 0) / ts.length / 100)) : null;
     let base: ProgressMark['base'] = null;
-    if (showBase && !span) {
-      const bs = ts.map((t) => t.baselineStart).filter((d): d is string => !!d).sort()[0];
-      const bf = ts.map((t) => t.baselineFinish).filter((d): d is string => !!d).sort().pop();
-      if (bs && bf && bf >= bs) {
-        const s = parseIso(bs);
-        const f = parseIso(bf);
-        if (f >= axis.start && s < axis.end) base = { x0: axis.xStart(Math.max(s, axis.start)), x1: axis.xEnd(Math.min(f, last)), start: bs, finish: bf };
+    const bl = showBase && !span ? boxBaseline(ts) : null;
+    if (bl) {
+      const s = parseIso(bl.start);
+      const f = parseIso(bl.finish);
+      if (f >= axis.start && s < axis.end) {
+        const x1 = axis.xEnd(Math.min(f, last));
+        // Avviket går fra baseline-slutt til der boksen slutter nå
+        const now = parseIso(boxes.get(it.id)?.resolved?.finish ?? '');
+        const xNow = Number.isNaN(now) ? x1 : axis.xEnd(Math.min(Math.max(now, axis.start), last));
+        const slip = Number.isNaN(now) || now === f || Math.abs(xNow - x1) < 0.05 ? null : { x0: Math.min(x1, xNow), x1: Math.max(x1, xNow), late: now > f };
+        base = { x0: axis.xStart(Math.max(s, axis.start)), x1, start: bl.start, finish: bl.finish, color: baselineColor(it.fill, it.border), slip };
       }
     }
     if (done !== null || base) marks.push({ id: it.id, x0: it.x0, x1: it.x1, y: it.y, h: it.h, done, xDone: done ? doneX(it, done) : it.x0, base, ...(span ? { behind: true } : {}) });

@@ -9,7 +9,7 @@ import { INNER_EDGE, insetOutline } from '../layout/inneredge';
 import { BAND_WIDTH, BEVEL_WIDTH, FRONT_WIDTH, KNOCK, UNDER_BAND, type ProgressFill } from '../layout/progressfill';
 import { UNDER_TEXT } from '../layout/hatch';
 import { carryEmptyDy } from './linedy';
-import { BASELINE_GAP, BASELINE_TICK } from '../layout/progress';
+import { drawBaseline, drawSlipLegend } from './baseline';
 
 // Carlito følger med appen og bygges inn i PDF-en, så skjerm og PDF blir like
 export const FONT_FAMILY = "Carlito, Calibri, 'Segoe UI', Arial, sans-serif";
@@ -367,10 +367,7 @@ export function renderPlan(L: Layout): SVGSVGElement {
     const pg = node('g', { class: 'progress', 'pointer-events': 'none' }, svg);
     for (const m of L.progress) {
       if (m.done && !m.behind) progressStripe(m, pg);
-      if (m.base) {
-        const by = m.y + m.h + BASELINE_GAP;
-        node('path', { 'data-for': m.id, class: 'baseline', d: `M${r(m.base.x0)} ${r(by - BASELINE_TICK)} L${r(m.base.x0)} ${r(by)} L${r(m.base.x1)} ${r(by)} L${r(m.base.x1)} ${r(by - BASELINE_TICK)}`, fill: 'none', stroke: '#404040', 'stroke-width': 0.25 }, pg);
-      }
+      if (m.base) drawBaseline(m, pg, L.baselineStyle);
     }
   }
 
@@ -469,6 +466,8 @@ export function renderPlan(L: Layout): SVGSVGElement {
       const xf = e.x + e.w * 0.65;
       const sample = { bandsUnder: '', poly: [[e.x, e.y], [xf, e.y], [xf, e.y + e.h], [e.x, e.y + e.h]] as [number, number][], bands: legendBands(e.x, xf, e.y, e.h), ink: '#000000' as const, wash: 0.1, band: 0.15, front: `M${r(xf)} ${r(e.y)}L${r(xf)} ${r(e.y + e.h)}`, frontColor: '#525252', done: 0.65 };
       progressFill(`leg-${e.key}`, sample, e.x, e.x + e.w, e.y, e.h, leg, defs);
+    } else if (e.symbol === 'baseLate' || e.symbol === 'baseEarly') {
+      drawSlipLegend(e.symbol === 'baseLate', e.x, e.y, e.w, e.h, leg);
     } else if (e.symbol === 'holiday') {
       node('rect', { x: e.x, y: e.y, width: e.w, height: e.h, fill: 'url(#ferie)', stroke: '#C8C8C8', 'stroke-width': 0.12 }, leg);
     } else {
