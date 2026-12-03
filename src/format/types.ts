@@ -122,6 +122,8 @@ export interface PlanSettings {
     progressStyle?: 'stripe' | 'fill';
     /** Baseline som tynn strek under boksene. */
     showBaseline?: boolean;
+    /** Hvordan baseline tegnes: tynn grå (standard, lagres ikke), i boksens farge, eller med avviket i rødt og grønt. */
+    baselineStyle?: 'thin' | 'color' | 'deviation';
     /** Tynn linje på dagens dato, uavhengig av statuslinjen. */
     todayLine?: boolean;
     /** Marker endringene fra siste oppdatering på arket. */

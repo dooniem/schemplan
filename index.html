@@ -193,8 +193,20 @@
               </select>
             </div>
             <label class="set-switch">
-              <span><strong>Baseline</strong><small>Tynn strek under boksene der baseline lå</small></span>
+              <span><strong>Baseline</strong><small>Strek under boksene der baseline lå</small></span>
               <input type="checkbox" id="show-baseline" role="switch" />
+            </label>
+            <div class="set-switch-sub" id="baseline-style-row" hidden>
+              <label for="baseline-style">Vis som</label>
+              <select id="baseline-style">
+                <option value="thin">Tynn grå</option>
+                <option value="color">Boksens farge</option>
+                <option value="deviation">Avvik i rødt og grønt</option>
+              </select>
+            </div>
+            <label class="set-switch-sub set-sub-toggle" id="baseline-focus-row" hidden>
+              <span>Baseline-fokus<small>Demper boksene, bare på skjermen</small></span>
+              <input type="checkbox" id="baseline-focus" role="switch" />
             </label>
             <label class="set-switch">
               <span><strong>Datoer på boksene</strong><small>Start og slutt under teksten. Kan endres per boks i redigeringen.</small></span>
@@ -561,6 +573,10 @@
           <select id="lanemerge-select" aria-label="Lanen den skal slås sammen med"></select>
           <button type="button" class="tb primary" id="lanemerge-go" disabled>Slå sammen</button>
           <button type="button" class="tb" id="lanemerge-cancel" title="Avbryt (Esc)">Avbryt</button>
+        </div>
+        <div id="baseline-focus-bar" class="focus-bar no-print" role="status" hidden>
+          <span>Baseline-fokus: boksene er dempet, så baseline og avvik står fram. Bare på skjermen.</span>
+          <button type="button" class="tb" title="Avslutt baseline-fokus (Esc)">Avslutt</button>
         </div>
         <div id="changes-bar" class="focus-bar changes-bar no-print" role="status" hidden>
           <span class="changes-mark" aria-hidden="true"></span>

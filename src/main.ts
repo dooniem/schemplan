@@ -19,6 +19,7 @@ import { plainText } from './format/text';
 import { formatLong } from './layout/dates';
 import { createEditor } from './editor';
 import { createFocus } from './focus';
+import { createBaselineFocus } from './baselinefocus';
 import { dropHidden, shownImages } from './criticalonly';
 import { findBox, snapshotOf } from './editmodel';
 import { toggleTodo } from './comment';
@@ -147,6 +148,7 @@ const focus = createFocus(host, () => plan, $<HTMLElement>('#focus-bar'), () => 
   toggleTodo(b, line);
   draw();
 });
+const baselineFocus = createBaselineFocus(host, $<HTMLElement>('#baseline-focus-bar'), () => syncBaselineControls());
 const search = createSearch($<HTMLInputElement>('#search'), $('#search-count'), () => plan);
 // Datafanen følger planen: tabellen tegnes på nytt etter hver tegning mens den vises
 const dataSection = $<HTMLElement>('#data-view');
@@ -410,6 +412,7 @@ function draw() {
   editor.afterDraw(svg, layout);
   search.afterDraw(svg);
   focus.afterDraw(svg, layout);
+  baselineFocus.afterDraw(svg, layout);
   syncUnsaved();
   if (!dataSection.hidden) dataView.refresh();
   const ms = Math.round(performance.now() - t0);
@@ -782,9 +785,8 @@ function syncControls() {
   $<HTMLInputElement>('#show-legend').checked = opts.showLegend ?? plan?.plan.options.legend ?? true;
   $<HTMLInputElement>('#show-today').checked = !!plan?.plan.layout.todayLine;
   syncProgressControls();
-  $<HTMLInputElement>('#show-baseline').checked = !!plan?.plan.layout.showBaseline;
+  syncBaselineControls();
   syncDateControls();
-  $<HTMLInputElement>('#show-baseline').disabled = !plan?.tasks.some((t) => t.baselineFinish);
   const rev = plan?.plan.layout.revision;
   $<HTMLInputElement>('#rev-on').checked = !!rev?.on;
   $<HTMLInputElement>('#rev-on').disabled = !plan;
@@ -925,8 +927,28 @@ for (const [id, key] of [['#show-progress', 'showProgress'], ['#show-baseline', 
     if (!plan) return;
     plan.plan.layout[key] = (e.target as HTMLInputElement).checked;
     syncProgressControls();
+    syncBaselineControls();
     draw();
   });
+// Baseline som tynn grå strek (standard, lagres ikke), i boksens farge eller med avviket, og fokus på skjermen
+function syncBaselineControls() {
+  const on = !!plan?.plan.layout.showBaseline;
+  const has = !!plan?.tasks.some((t) => t.baselineFinish);
+  $<HTMLInputElement>('#show-baseline').checked = on;
+  $<HTMLInputElement>('#show-baseline').disabled = !has;
+  $<HTMLElement>('#baseline-style-row').hidden = !on || !has;
+  $<HTMLElement>('#baseline-focus-row').hidden = !on || !has;
+  $<HTMLSelectElement>('#baseline-style').value = plan?.plan.layout.baselineStyle ?? 'thin';
+  $<HTMLInputElement>('#baseline-focus').checked = baselineFocus.on;
+}
+$<HTMLSelectElement>('#baseline-style').addEventListener('change', (e) => {
+  if (!plan) return;
+  const v = (e.target as HTMLSelectElement).value;
+  if (v === 'color' || v === 'deviation') plan.plan.layout.baselineStyle = v;
+  else delete plan.plan.layout.baselineStyle;
+  draw();
+});
+$<HTMLInputElement>('#baseline-focus').addEventListener('change', (e) => baselineFocus.set((e.target as HTMLInputElement).checked));
 // Fremdrift som stripe (standard, lagres ikke) eller som felt i boksen
 function syncProgressControls() {
   const on = !!plan?.plan.layout.showProgress;
