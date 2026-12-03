@@ -204,10 +204,10 @@ export const TOPICS: HelpTopic[] = [
   },
   {
     id: 'tekst', group: 'Bokser', title: 'Tekst og linjeskift',
-    text: `Dobbeltklikk en boks for å skrive i den. ${k('Enter')} eller | gir linjeskift. Får ikke teksten plass i boksen, havner den i en callout ved siden av. Vil du ha noen ord i en annen farge, marker dem i tekstfeltet og trykk ${ui('A')} ved ${ui('Ordfarge')}, eller pilen ved siden av for flere farger.`,
+    text: `Dobbeltklikk en boks for å skrive i den. ${k('Enter')} eller | gir linjeskift. Får ikke teksten plass i boksen, havner den i en callout ved siden av. Vil du ha noen ord i en annen farge, marker dem i tekstfeltet og trykk ${ui('A')} ved ${ui('Ordfarge')}, eller pilen ved siden av for flere farger. ${ui('U')} ved siden av (eller ${k('Ctrl', 'U')}) understreker de markerte ordene, og et nytt trykk fjerner understrekingen. Det gjelder alle typer bokser og milepæler, på skjermen og i PDF-en.`,
     when: `Korte, delte linjer gir mer lesbare bokser enn én lang linje. Teksten i appen endrer ikke navnet i Project. Etter større tekstendringer gir ${ui('Omplasser')} › ${ui('Størst mulig tekst')} hver boks så stor tekst som det er plass til.`,
     img: 'tekst', alt: 'Teksten i en boks redigeres rett på arket.',
-    words: 'skrive navn linjeskift enter skriftstørrelse font callout farge ordfarge skriftfarge rød ord markere', see: ['rediger', 'omplasser'],
+    words: 'skrive navn linjeskift enter skriftstørrelse font callout farge ordfarge skriftfarge rød ord markere understreke understreking understrek ctrl+u', see: ['rediger', 'omplasser'],
   },
   {
     id: 'boksmeny', group: 'Bokser', title: 'Høyreklikk en boks',
@@ -225,8 +225,14 @@ export const TOPICS: HelpTopic[] = [
   {
     id: 'fremst', group: 'Bokser', title: 'Hvilken boks ligger foran',
     text: `Vanlige bokser ligger alltid foran overskrifts- og Multi Lane-bokser. Mellom overskrifts- og Multi Lane-boksene ligger den minste foran, så ingen boks gjemmes bak en større. ${ui('Tegn fremst')} i høyreklikkmenyen legger en boks over alt annet.`,
-    when: `Bruk ${ui('Tegn fremst')} når en boks skal ligge oppå andre bokser, for eksempel en loddrett boks over en overskriftsboks. Plassen i lanen endres ikke, bare hva som ligger øverst. Dekker boksen teksten i en annen boks, kan teksten der justeres til venstre eller høyre (${ui('Justering')} under Form i panelet).`,
-    words: 'foran bak bakerst fremst over under rekkefølge skjult gjemt dekker z justering venstre høyre midtstilt', see: ['overskrift', 'boksmeny'],
+    when: `Bruk ${ui('Tegn fremst')} når en boks skal ligge oppå andre bokser, for eksempel en loddrett boks over en overskriftsboks. Plassen i lanen endres ikke, bare hva som ligger øverst. Dekker boksen teksten i en annen boks, kan teksten der flyttes (se ${ui('Plassering av teksten')}).`,
+    words: 'foran bak bakerst fremst over under rekkefølge skjult gjemt dekker z justering venstre høyre midtstilt', see: ['overskrift', 'boksmeny', 'plassering'],
+  },
+  {
+    id: 'plassering', group: 'Bokser', title: 'Plassering av teksten',
+    text: `Velg en boks og klikk et av de ni punktene ved ${ui('Plassering')} under Tekst i panelet, for eksempel nederst til venstre. Skal teksten stå mellom punktene, velg ${ui('Flytt teksten fritt …')} (i panelet og høyreklikkmenyen) og dra den dit du vil. Nær et av punktene trekkes den dit; hold ${k('Alt')} for å slippe det. ${k('Esc')} avslutter. I en Multi Lane-boks velger du også lanen teksten skal stå i (${ui('I lanen')}), eller drar teksten ned i lanen.`,
+    when: `Bruk det når teksten havner bak andre bokser, for eksempel slakk som ligger over andre aktiviteter. Plasseringen er en andel av plassen i boksen, så den holder når boksen blir større eller teksten tilpasses. Etter store endringer i planen kan det likevel lønne seg å se over den. Høyden har bare noe å si når boksen er høyere enn teksten. En overskriftsboks har teksten øverst eller nederst, så boksene inni aldri ligger over den.`,
+    words: 'plassering justering venstre høyre midtstilt øverst nederst oppe nede anker ni punkter flytte tekst dra tekst slakk bak gjemt skjult lane multi lane', see: ['fremst', 'overskrift', 'tekst'],
   },
   {
     id: 'hoyde', group: 'Bokser', title: 'Høyde og lik høyde',
@@ -354,10 +360,10 @@ export const TOPICS: HelpTopic[] = [
   },
   {
     id: 'innstillinger', group: 'Arket', title: 'Ark, kalender og visning',
-    text: `${ui('Innstillinger')} har arkstørrelse og retning, kalender med måned eller uke, start og slutt på tidsaksen, statuslinje, tekst og logo. ${ui('Vis på arket')} slår av og på det som tegnes, som forklaring, fremdrift, baseline og datoer.`,
-    when: `A3 liggende passer de fleste planer; A4 er laget for å lime inn i Word. Ukekalender passer korte planer. Bokser utenfor en kortere tidsakse ligger urørt og kommer tilbake når den utvides.`,
+    text: `${ui('Innstillinger')} har arkstørrelse og retning, kalender med måned eller uke, start og slutt på tidsaksen, statuslinje, tekst og logo. ${ui('Vis på arket')} slår av og på det som tegnes, som forklaring, fremdrift, baseline og datoer. Baseline kan vises som tynn grå strek, i boksens farge, eller med avviket: rødt der boksen slutter senere enn baseline og grønt der den slutter tidligere, forklart nederst på arket. Baseline-fokus demper boksene på skjermen, så baseline og avvik står fram; det påvirker ikke PDF-en, og Esc slår det av. Hold musen over en baseline-strek for å se hvilken boks den hører til: boksen får en blå ramme, baseline-perioden vises som en stiplet boks, og detaljene viser baseline og avvik.`,
+    when: `A3 liggende passer de fleste planer; A4 er laget for å lime inn i Word. Ukekalender passer korte planer. Bokser utenfor en kortere tidsakse ligger urørt og kommer tilbake når den utvides. Er kalenderen for liten, for eksempel på A1, klikker du den i redigeringen og gjør teksten større. Den blir aldri mindre enn minste tekststørrelse under ${ui('Tekst')}.`,
     img: 'innstillinger', alt: 'Innstillinger med undermenyen Kalender og stil åpen.',
-    words: 'innstillinger a3 a4 liggende stående måned uke kalender tidsakse statuslinje ferie logo revisjon', see: ['utkikk', 'datoer', 'fremdrift'],
+    words: 'innstillinger a3 a4 a1 liggende stående måned uke kalender kalendertekst tekststørrelse tidsakse statuslinje ferie logo revisjon', see: ['utkikk', 'datoer', 'fremdrift'],
   },
   {
     id: 'fremdrift', group: 'Arket', title: 'Fremdrift i boksene',
@@ -367,7 +373,7 @@ export const TOPICS: HelpTopic[] = [
   },
   {
     id: 'bilder', group: 'Arket', title: 'Bilder og fritekst',
-    text: `Høyreklikk arket og velg ${ui('Sett inn bilde')} eller ${ui('Sett inn tekst')}, eller lim inn et bilde med ${k('Ctrl', 'V')}. Dobbeltklikk et bilde for å beskjære det. En fritekst kan få en pil som festes til en boks.`,
+    text: `Høyreklikk arket og velg ${ui('Sett inn bilde')} eller ${ui('Sett inn tekst')}, eller lim inn et bilde med ${k('Ctrl', 'V')}. Dobbeltklikk et bilde for å beskjære det. Stikker bildet utenfor arket, vises håndtakene der likevel, så du kan dra kanten inn. En fritekst kan få en pil som festes til en boks.`,
     when: `Et kart over området gjør planen lettere å forstå for folk utenfra. Fritekst med pil passer til korte merknader, som «Avhengig av tillatelse». Et bilde kan også brukes som symbol på en milepæl: velg milepælen og ${ui('Bruk bilde som symbol')} under Utseende i panelet. Der kan du også redigere, bytte eller fjerne bildet. Høyreklikk et bilde eller en tekst og velg ${ui('Fest til dato')} og ${ui('Fest til lane')}, så følger den planen når du bytter ark eller lanene flytter seg.`,
     words: 'bilde kart logo beskjær rotere tekst pil notat milepæl symbol fest dato lane', see: ['planomrade'],
   },
@@ -384,6 +390,12 @@ export const TOPICS: HelpTopic[] = [
     text: `${ui('Lagre PDF for deling')} gir en vanlig PDF til å sende ut, uten planen inni. Du kan også lagre én PDF per fag, en PDF med bare kritiske aktiviteter, eller kopiere arket som bilde til e-post og Teams.`,
     when: `Én PDF per fag er nyttig før oppstartsmøter: hver entreprenør får sin egen. Kopier som bilde når planen skal rett inn i en presentasjon eller e-post.`,
     words: 'dele sende utskrift skriv ut png bilde fag zip kritiske teams powerpoint', see: ['lagre', 'fremhev'],
+  },
+  {
+    id: 'anonym', group: 'Lagre og dele', title: 'Anonymisert kopi',
+    text: `${ui('Lagre')} › ${ui('Lagre anonymisert kopi')} lagrer en kopi av planen der all tekst er byttet med tilfeldige bokstaver av samme lengde. Før du velger hvor filen skal lagres, velger du om bilder, logo og kommentarbilder skal byttes med grå ruter eller være med som de er. Datoer, farger, størrelser og plassering er som før, og kopien kan åpnes og redigeres i appen. Planen du har åpen, endres ikke.`,
+    when: `Når du vil vise hvordan en plan er bygd opp, som eksempel, mal eller for å vise et problem, uten å dele prosjektet. Åpne kopien selv før du deler den: tekstene har andre bokstaver, så linjebrudd kan bli litt annerledes.`,
+    words: 'anonym anonymisert kopi dele eksempel mal konsept skjule tekst feil bilder behold', see: ['lagre'],
   },
   {
     id: 'oppdater', group: 'Lagre og dele', title: 'Oppdater fra Project',

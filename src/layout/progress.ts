@@ -72,6 +72,11 @@ export interface FrontOptions {
   against?: 'plan' | 'baseline';
 }
 
+/** Avstanden fra boksens underkant ned til baseline-streken, i mm. */
+export const BASELINE_GAP = 0.45;
+/** Hvor høye endestrekene på baseline-klammen er, i mm. */
+export const BASELINE_TICK = 0.35;
+
 /** Har aktiviteten både start og slutt i baseline? */
 export const hasBaseline = (t: Task): boolean => !Number.isNaN(parseIso(t.baselineStart ?? '')) && !Number.isNaN(parseIso(t.baselineFinish ?? ''));
 

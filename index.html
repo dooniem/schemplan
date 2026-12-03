@@ -193,8 +193,20 @@
               </select>
             </div>
             <label class="set-switch">
-              <span><strong>Baseline</strong><small>Tynn strek under boksene der baseline lå</small></span>
+              <span><strong>Baseline</strong><small>Strek under boksene der baseline lå</small></span>
               <input type="checkbox" id="show-baseline" role="switch" />
+            </label>
+            <div class="set-switch-sub" id="baseline-style-row" hidden>
+              <label for="baseline-style">Vis som</label>
+              <select id="baseline-style">
+                <option value="thin">Tynn grå</option>
+                <option value="color">Boksens farge</option>
+                <option value="deviation">Avvik i rødt og grønt</option>
+              </select>
+            </div>
+            <label class="set-switch-sub set-sub-toggle" id="baseline-focus-row" hidden>
+              <span>Baseline-fokus<small>Demper boksene, bare på skjermen</small></span>
+              <input type="checkbox" id="baseline-focus" role="switch" />
             </label>
             <label class="set-switch">
               <span><strong>Datoer på boksene</strong><small>Start og slutt under teksten. Kan endres per boks i redigeringen.</small></span>
@@ -425,6 +437,10 @@
           <svg class="ctx-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h6l2 2h8v10H4z M12 12v5 M9.5 14.5L12 17l2.5-2.5"/></svg>
           <span class="pm-text"><strong>Lagre én PDF per fag</strong><span class="pm-desc">En zip-fil med en delings-PDF for hvert fag, med bare boksene i faget.</span></span>
         </button>
+        <button type="button" id="save-anon" class="pm-item" role="menuitem" disabled>
+          <svg class="ctx-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v14H7z M14 3v4h4 M9.5 12h6 M9.5 15h4 M9.5 18h5"/></svg>
+          <span class="pm-text"><strong>Lagre anonymisert kopi</strong><span class="pm-desc">Planen med samme oppsett, men all tekst byttet ut, og bildene hvis du vil. Til å dele oppbygningen uten innholdet.</span></span>
+        </button>
         <button type="button" id="copy-png" class="pm-item" role="menuitem" disabled>
           <svg class="ctx-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h11v11H9z M5 15V4h11 M11 18l3-3 2 2 2-2 2 2"/></svg>
           <span class="pm-text"><strong>Kopier som bilde</strong><span class="pm-desc">PNG av arket til utklippstavlen, for å lime inn i e-post, Teams eller PowerPoint.</span></span>
@@ -502,6 +518,16 @@
     </dialog>
 
 
+    <dialog id="anon-dialog" class="ask no-print" aria-labelledby="anon-dialog-title">
+      <h2 id="anon-dialog-title">Lagre anonymisert kopi</h2>
+      <p>All tekst i planen byttes med tilfeldige bokstaver. Skal bildene, logoen og bildene i kommentarene også byttes med grå ruter, eller være med som de er?</p>
+      <div class="ask-actions">
+        <button type="button" id="anon-cancel" class="button">Avbryt</button>
+        <button type="button" id="anon-keep" class="button">Behold bildene</button>
+        <button type="button" id="anon-replace" class="button primary" autofocus>Bytt ut bildene</button>
+      </div>
+    </dialog>
+
     <dialog id="update-dialog" class="ask no-print" aria-labelledby="update-dialog-title">
       <h2 id="update-dialog-title">Velg arbeidsfilen som skal oppdateres</h2>
       <p>Den nye planen fra Project er lastet inn. Velg arbeidsfilen (.pdf) du har jobbet i, så legges redigeringene dine inn i de nye tallene.</p>
@@ -538,11 +564,19 @@
           <span class="heightcopy-text"></span>
           <button type="button" class="tb" id="heightcopy-done" title="Avslutt (Esc)">Ferdig</button>
         </div>
+        <div id="textmove-bar" class="focus-bar no-print" role="status" hidden>
+          <span class="textmove-text"></span>
+          <button type="button" class="tb" id="textmove-done" title="Avslutt (Esc)">Ferdig</button>
+        </div>
         <div id="lanemerge-bar" class="focus-bar lanemerge-bar no-print" role="status" hidden>
           <span class="lanemerge-text"></span>
           <select id="lanemerge-select" aria-label="Lanen den skal slås sammen med"></select>
           <button type="button" class="tb primary" id="lanemerge-go" disabled>Slå sammen</button>
           <button type="button" class="tb" id="lanemerge-cancel" title="Avbryt (Esc)">Avbryt</button>
+        </div>
+        <div id="baseline-focus-bar" class="focus-bar no-print" role="status" hidden>
+          <span>Baseline-fokus: boksene er dempet, så baseline og avvik står fram. Bare på skjermen.</span>
+          <button type="button" class="tb" title="Avslutt baseline-fokus (Esc)">Avslutt</button>
         </div>
         <div id="changes-bar" class="focus-bar changes-bar no-print" role="status" hidden>
           <span class="changes-mark" aria-hidden="true"></span>

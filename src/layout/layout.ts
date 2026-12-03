@@ -1,7 +1,7 @@
 import type { Box, BoxChange, Lane, PlanFile, StatusLine, TradeColor } from '../format/types';
 import { boxMarks, markScaleOf, MARK_KEYS, MARK_OUT, MARK_KINDS, markName, markSize, marksHeight, marksInset, type BoxMarks, type MarkKind } from './marks';
 import { parseBoxText, splitLines } from '../format/text';
-import { colorLines, hasTextColors, type TextRun } from '../format/textcolor';
+import { hasTextColors, hasUnderlines, styleLines, type TextRun } from '../format/textcolor';
 import { boxDateText, dateColor, dateMinWidth, dateRows, DATE_SCALE, datesShown, linesHeight, type DateSub } from './boxdates';
 import { inCalendar } from '../format/validate';
 import { placeImage, type PlacedImage } from './image';
@@ -19,7 +19,7 @@ import { seenFill, transparencyOf } from './transparency';
 import { boxHatch } from './hatch';
 import { boxProgressFill, type ProgressFill } from './progressfill';
 import { drawOrder } from './draworder';
-import { alignedText, alignOf, textAtOf } from './textalign';
+import { placedRotated, placedText, posOf } from './textalign';
 import { criticalLine, type CriticalLine } from './critical';
 import { CRITICAL_NUMBERS, inLine, styleOf } from '../criticallines';
 import { laneTint, tintStrengthOf, type LaneTint } from './lanetint';
@@ -30,6 +30,8 @@ import { boxTrade, tradeColors } from '../trades';
 import { groupRuns } from '../lanegroup';
 import { milestoneRotation } from './milestone';
 import { holidaySpans, minHolidayDays } from './holidays';
+import { calendarPt, calendarStandardPt } from './calendartext';
+import { baselineColor, boxBaseline, type BaselineStyle, BASELINE_KEYS, BASELINE_LEGEND, slipKinds } from './baseline';
 
 export interface LayoutOptions {
   orientation: Orientation;
@@ -109,7 +111,7 @@ export interface TextBlock {
   rotate?: 0 | 90 | -90;
   /** Datoraden: linjene fra og med `from` tegnes mindre og i dempet farge (valgfritt). */
   sub?: DateSub;
-  /** Linjer med egen farge på deler av teksten, linje for linje (valgfritt). Uten for en linje har hele linjen `color`. */
+  /** Linjer med egen farge eller understreking på deler av teksten, linje for linje (valgfritt). Uten for en linje har hele linjen `color`. */
   runs?: (TextRun[] | undefined)[];
 }
 
@@ -136,8 +138,15 @@ export interface BoxItem {
   header?: boolean;
   /** Multi Lane-boks: går ned til bunnen av en lane lenger ned, uten å gjøre noen lane høyere. */
   span?: boolean;
-  /** Rotert tekst i en høyere boks: andelen av den ekstra høyden over teksten (0 oppe, 1 nede). Uten står den i midten. */
+  /** Teksten i en høyere boks: andelen av den ekstra høyden over teksten (0 oppe, 1 nede). Uten står den i midten. */
   textAt?: number;
+  /**
+   * Tekstfeltet: bredde og høyde på arket med luft rundt, og hvor mye ikonene tar av bredden til høyre.
+   * Brukes når teksten dras i boksen.
+   */
+  tsize?: { w: number; h: number; inset: number };
+  /** Multi Lane-boks: området i høyden teksten kan stå i (fra toppen av boksen), når den står i en bestemt lane. */
+  textRange?: [number, number];
   /** «Tegn fremst»: ligger over alle andre bokser og treffes først ved klikk. */
   front?: boolean;
   /** Gjennomsiktig fyll (0–1) på overskrifts- og Multi Lane-bokser. Uten er fyllet helt. */
@@ -240,7 +249,7 @@ export interface LegendEntry {
   trade?: string;
   label: TextBlock;
   /** Symbolforklaring i stedet for fagfarge (bare i ny stil). */
-  symbol?: 'diamond' | 'flag' | 'holiday' | 'new' | 'moved' | 'progress' | MarkKind;
+  symbol?: 'diamond' | 'flag' | 'holiday' | 'new' | 'moved' | 'progress' | 'baseLate' | 'baseEarly' | MarkKind;
   /** Nøkkelen i plan.layout.legendItems: fagnavnet, eller FERIE_KEY. */
   key: string;
 }
@@ -277,7 +286,16 @@ export interface ProgressMark {
   /** Der fremdriften står (mm), regnet i arbeidstid fra boksens start, som fremdriftsfronten. */
   xDone: number;
   /** Baseline fra første baseline-start til siste baseline-slutt, når det vises og finnes. */
-  base: { x0: number; x1: number } | null;
+  base: {
+    x0: number;
+    x1: number;
+    start: string;
+    finish: string;
+    /** Streken i boksens farge (plan.layout.baselineStyle = 'color'). */
+    color: string;
+    /** Fra baseline-slutt til slutten nå, når de er ulike. late: boksen slutter senere enn baseline. */
+    slip: { x0: number; x1: number; late: boolean } | null;
+  } | null;
   /** Multi Lane-boks: stripen tegnes sammen med boksen, bak boksene som ligger oppå den. */
   behind?: boolean;
   /** Fremdriften vises også som felt i boksen (BoxItem.progressFill), i tillegg til stripen. */
@@ -299,6 +317,10 @@ export interface Layout {
   /** Standardstørrelsene i punkter, før egne valg: teksten til høyre og forklaringen. */
   headerRightBasePt: number;
   legendBasePt: number;
+  /** Standardstørrelsen på kalenderen, og størrelsen den har nå, i punkter. */
+  calendarBasePt: number;
+  calendarPt: number;
+  calendarBottomPt: number;
   /** Nedre kant av toppfeltet med overskrift, logo og tekst til høyre, i mm. */
   headerBottom: number;
   subtitle: TextBlock;
@@ -338,6 +360,8 @@ export interface Layout {
   changes: ChangeMark[];
   /** Fremdrift i boksene og baseline under dem, når det er slått på. */
   progress: ProgressMark[];
+  /** Hvordan baseline tegnes (plan.layout.baselineStyle). */
+  baselineStyle: BaselineStyle;
   /** Linjen for i dag (midt på dagen), når den er slått på og dagen er i kalenderen. */
   todayX: number | null;
   /** x for midten av en dag (YYYY-MM-DD), eller null når dagen ikke er med i kalenderen. */
@@ -394,6 +418,8 @@ interface Piece extends Variant {
   lock?: number;
   /** Overskriftsboks: bare tekstfeltet øverst (mm) stenger for bokser med fast plass. */
   band?: number;
+  /** Overskriftsboks med teksten nederst: tekstfeltet (mm) som må få plass under boksene inni. */
+  foot?: number;
   /** Plassert i Kompakt: flyttes ikke når tomrom tas bort. */
   stay?: boolean;
 }
@@ -404,7 +430,7 @@ interface Piece extends Variant {
  */
 export function packVariants(
   /** bx: selve boksen i bredden, uten callout. Brukes til å se hvilke bokser som står inne i en overskriftsboks. */
-  pieces: { alts: { fx0: number; fx1: number; h: number }[]; lock?: number; band?: number; bx?: [number, number] }[],
+  pieces: { alts: { fx0: number; fx1: number; h: number }[]; lock?: number; band?: number; foot?: number; bx?: [number, number] }[],
   gap = GAP,
   limit?: (fx0: number, fx1: number) => [number, number],
   /** Trapp: en løs brikke legges aldri over en løs brikke foran i rekken som den overlapper i tid. */
@@ -476,7 +502,7 @@ export function packVariants(
         if (k0 < h0x - 1e-6 || k1 > h1x + 1e-6 || lockAt[j]! < y0 - 1e-6 || lockAt[j]! >= y0 + h0 - 1e-6) continue;
         bottom = Math.max(bottom, out[j].y + (out[j].h ?? w.h));
       }
-      const need = bottom + PAD_Y - out[i].y;
+      const need = bottom + PAD_Y + (pieces[i].foot ?? 0) - out[i].y;
       if (need <= h0 + 1e-6) continue;
       out[i].h = need;
       placed[rectOf.get(i)!].y1 = out[i].y + need;
@@ -753,16 +779,12 @@ function layoutAt(file: PlanFile, opts: LayoutOptions, measure: Measure, scale: 
   // Excel-lik ukesvisning fordeler ukene på månedene slik Excel gjorde
   const axis: TimeAxis =
     !ny && builtAxis.mode === 'week' ? { ...builtAxis, columns: builtAxis.columns.map((c) => ({ ...c, monthLabel: c.excelMonth, monthYear: c.excelMonthYear })) } : builtAxis;
-  const calSize = base * 0.9;
-  const rowH = calSize * 1.8;
-  // Månedsvisning: loddrette månedsnavn, raden må være høy nok til "Mai"/"Des"
-  const colW = axis.columns.length ? (axis.x1 - axis.x0) / axis.columns.length : 0;
-  // Ny stil: vannrette månedsnavn når de får plass
-  const rotateMonths = axis.mode === 'month' && !(ny && measure('Aug', calSize, true) + 1.5 <= colW);
-  const monthRowH = rotateMonths ? Math.max(rowH, measure('Aug', calSize, true) + 2.5) : rowH;
-  const weekFit = axis.mode === 'week' ? fitWeekLabels(colW, calSize, rowH, measure) : undefined;
-  // Excel-lik ukesvisning har to rader: «Okt 28» og ukenummer
-  const calH = axis.mode === 'month' ? rowH + monthRowH : (ny ? rowH * 2 : rowH) + weekFit!.h;
+  // Kalenderen følger planens tekst, men krymper ikke under minste tekststørrelse, og kan ha egen størrelse
+  const calStdPt = calendarStandardPt(opts.textSizePt * scale, opts.textSizePt, opts.minTextPt ?? DEFAULT_MIN_TEXT_PT);
+  // Kalenderen nederst kan ha egen størrelse; ellers samme som øverst
+  const calTop = calendarGeometry(calendarPt(file.plan.layout.calendarTextSize, calStdPt) * PT_TO_MM, axis, ny, measure);
+  const calBot = file.plan.layout.calendarBottomTextSize === undefined ? calTop : calendarGeometry(calendarPt(file.plan.layout.calendarBottomTextSize, calStdPt) * PT_TO_MM, axis, ny, measure);
+  const calH = calTop.h;
   const bottomCal = opts.showBottomCalendar ?? file.plan.calendar.bottomCalendar;
 
   // ---- Bokser og milepæler per lane ----
@@ -804,7 +826,7 @@ function layoutAt(file: PlanFile, opts: LayoutOptions, measure: Measure, scale: 
           return t === undefined ? Infinity : (tradeRank.get(t) ?? Infinity - 1);
         };
         work.sort((a, b) => (arrange.mode === 'trade' ? rankOf(a) - rankOf(b) : 0) || a.sortX - b.sortX || b.sortW - a.sortW);
-        const placed = packVariants(work.map((p) => ({ alts: p.alts ?? [p], lock: p.lock, band: p.band, bx: boxX(p) })), GAP, undefined, true);
+        const placed = packVariants(work.map((p) => ({ alts: p.alts ?? [p], lock: p.lock, band: p.band, foot: p.foot, bx: boxX(p) })), GAP, undefined, true);
         work.forEach((p, j) => {
           if (p.lock !== undefined) return;
           const top = Math.round((placed[j].y / lh) * 100) / 100;
@@ -813,7 +835,7 @@ function layoutAt(file: PlanFile, opts: LayoutOptions, measure: Measure, scale: 
         });
       } else if (work.some((p) => arrange.groups.has(p.item.id))) {
         // Overskriftsbokser har alltid fast plass: der den havnet, og boksene inni like langt ned som før
-        const placed = packVariants(work.map((p) => ({ alts: p.alts ?? [p], lock: p.lock, band: p.band })));
+        const placed = packVariants(work.map((p) => ({ alts: p.alts ?? [p], lock: p.lock, band: p.band, foot: p.foot })));
         work.forEach((p, j) => {
           const group = arrange.groups.get(p.item.id);
           if (!group) return;
@@ -825,7 +847,7 @@ function layoutAt(file: PlanFile, opts: LayoutOptions, measure: Measure, scale: 
       lanePieces[i] = [...work, ...kids];
     }
     const pieces = lanePieces[i];
-    const placed = packVariants(pieces.map((p) => ({ alts: p.alts ?? [p], lock: p.lock, band: p.band, bx: boxX(p) })));
+    const placed = packVariants(pieces.map((p) => ({ alts: p.alts ?? [p], lock: p.lock, band: p.band, foot: p.foot, bx: boxX(p) })));
     pieces.forEach((p, j) => {
       const v = (p.alts ?? [p])[placed[j].k];
       Object.assign(p, { item: v.item, fx0: v.fx0, fx1: v.fx1, h: v.h });
@@ -891,8 +913,11 @@ function layoutAt(file: PlanFile, opts: LayoutOptions, measure: Measure, scale: 
     const lay = file.plan.layout;
     const pct = new Map(file.tasks.map((t) => [t.uid, t.percentComplete]));
     const anyDone = !!lay.showProgress && lay.progressStyle === 'fill' && file.lanes.some((l) => l.shown && !l.hidden && l.boxes.some((b) => b.shown && !b.hidden && !b.resolved?.isMilestone && (b.taskIds ?? []).some((id) => (pct.get(id) ?? 0) > 0)));
-    const symbolEntries: { name: string; symbol: 'holiday' | 'new' | 'moved' | 'progress' | MarkKind; key: string }[] = [
+    const slips = lay.showBaseline && lay.baselineStyle === 'deviation' ? slipKinds(file) : { late: false, early: false };
+    const symbolEntries: { name: string; symbol: 'holiday' | 'new' | 'moved' | 'progress' | 'baseLate' | 'baseEarly' | MarkKind; key: string }[] = [
       ...(anyDone ? [{ name: 'Ferdig', symbol: 'progress' as const, key: PROGRESS_KEY }] : []),
+      // Avvik mot baseline forklares når det vises, så rødt og grønt ikke må gjettes
+      ...(['late', 'early'] as const).filter((k) => slips[k]).map((k) => ({ name: BASELINE_LEGEND[k], symbol: k === 'late' ? ('baseLate' as const) : ('baseEarly' as const), key: BASELINE_KEYS[k] })),
       ...MARK_KINDS.filter((k) => usedMarks.has(k)).map((k) => ({ name: markName(k, file.plan.layout.customMark?.name), symbol: k, key: MARK_KEYS[k] })),
       // Ruter og flagg betyr ulike ting fra plan til plan, så de navngis ikke i legenden
       ...(ny && spans.length ? [{ name: 'Ferie', symbol: 'holiday' as const, key: FERIE_KEY }] : []),
@@ -976,7 +1001,7 @@ function layoutAt(file: PlanFile, opts: LayoutOptions, measure: Measure, scale: 
     return d >= axis.start && d < axis.end;
   })();
   const statusH = statusIn ? base * 0.85 * 1.35 + 0.6 : 0;
-  const fixedBottom = (bottomCal ? calH : 0) + ovH + legendH + BOTTOM_MARGIN;
+  const fixedBottom = (bottomCal ? calBot.h : 0) + ovH + legendH + BOTTOM_MARGIN;
   const natTop = TOP_MARGIN + headerH + statusH + calH;
   const natBottom = H - fixedBottom;
   // Egendefinert: kantene dratt i appen. Kalenderen står over det høyeste punktet på toppkanten,
@@ -1023,7 +1048,7 @@ function layoutAt(file: PlanFile, opts: LayoutOptions, measure: Measure, scale: 
         let pl = base0;
         if (!fits) {
           const packAt = (order: number[]) => {
-            const r = packVariants(order.map((j) => ({ alts: pieces[j].alts ?? [pieces[j]], lock: pieces[j].lock, band: pieces[j].band, bx: boxX(pieces[j]) })), GAP, limit);
+            const r = packVariants(order.map((j) => ({ alts: pieces[j].alts ?? [pieces[j]], lock: pieces[j].lock, band: pieces[j].band, foot: pieces[j].foot, bx: boxX(pieces[j]) })), GAP, limit);
             const out = { k: new Array<number>(pieces.length), ys: new Array<number>(pieces.length), bad: false };
             order.forEach((j, n) => {
               out.k[j] = r[n].k;
@@ -1182,6 +1207,22 @@ function layoutAt(file: PlanFile, opts: LayoutOptions, measure: Measure, scale: 
   // Multi Lane-bokser går ned til bunnen av lanen de er satt til. Er den lanen skjult eller ligger
   // over boksen, brukes den nærmeste synlige lanen før den (minst boksens egen).
   const fileIndex = new Map(file.lanes.map((l, k) => [l.id, k]));
+  /**
+   * Multi Lane-boks fra lane i til j: teksten flyttes ned etter plasseringen, i hele boksen eller
+   * i lanen som er valgt for teksten. Er lanen for lav for teksten, går den så langt ned som trengs.
+   */
+  const placeSpanText = (it: BoxItem, box: Box, textH: number, i: number, j: number) => {
+    let r0 = 0;
+    let r1 = it.h;
+    const k = box.textLane ? lanes.findIndex((l, n) => n >= i && n <= j && l.id === box.textLane) : -1;
+    if (k >= 0) {
+      r0 = Math.min(Math.max(0, laneLayouts[k].top - it.y), Math.max(0, it.h - textH));
+      r1 = Math.min(it.h, Math.max(r0 + textH, laneLayouts[k].y1 - LANE_PAD - it.y));
+      it.textRange = [r0, r1];
+    }
+    const d = r0 + Math.max(0, r1 - r0 - textH) * posOf(box).y;
+    if (it.text) it.text.y += d;
+  };
   lanes.forEach((lane, i) => {
     for (const p of lanePieces[i]) {
       if (p.item.kind !== 'box' || !p.item.span) continue;
@@ -1198,7 +1239,7 @@ function layoutAt(file: PlanFile, opts: LayoutOptions, measure: Measure, scale: 
       const bottom = Math.min(end, laneLayouts[j].y1 - LANE_PAD, edgeBottom);
       const textH = p.item.h;
       p.item.h = Math.max(p.item.h, bottom - p.item.y);
-      if (box?.textMiddle && p.item.text) p.item.text.y += (p.item.h - textH) / 2;
+      if (box && p.item.text) placeSpanText(p.item, box, textH, i, j);
     }
   });
   // Bakgrunnsbokser først, den største bakerst, og «Tegn fremst» over alt
@@ -1208,10 +1249,10 @@ function layoutAt(file: PlanFile, opts: LayoutOptions, measure: Measure, scale: 
   const plotBottom = y;
 
   // ---- Kalenderrader ----
-  const calendarTop = calendarRows(axis, plotTop - calH, rowH, monthRowH, calSize, measure, false, rotateMonths, ny, weekFit);
-  const calendarBottom = bottomCal ? calendarRows(axis, plotBottom, rowH, monthRowH, calSize, measure, true, rotateMonths, ny, weekFit) : [];
+  const calendarTop = calendarRows(axis, plotTop - calH, calTop.rowH, calTop.monthRowH, calTop.size, measure, false, calTop.rotateMonths, ny, calTop.weekFit);
+  const calendarBottom = bottomCal ? calendarRows(axis, plotBottom, calBot.rowH, calBot.monthRowH, calBot.size, measure, true, calBot.rotateMonths, ny, calBot.weekFit) : [];
   // Egendefinert: forklaringen står fast nederst, så det blir ledig plass når bunnkanten dras opp
-  const ovTop = (edges ? Math.max(plotBottom, natBottom) : plotBottom) + (bottomCal ? calH : 0) + 2;
+  const ovTop = (edges ? Math.max(plotBottom, natBottom) : plotBottom) + (bottomCal ? calBot.h : 0) + 2;
   let overview: Overview | null = null;
   const upcoming: TextBlock | null = la?.upcoming.length ? { x: x0, y: ovTop + legendSize, lines: [`Neste milepæler: ${la.upcoming.join('  ·  ')}`], size: legendSize, color: '#000000', anchor: 'start' } : null;
   if (la?.overview) {
@@ -1332,6 +1373,9 @@ function layoutAt(file: PlanFile, opts: LayoutOptions, measure: Measure, scale: 
     headerRight,
     headerRightBasePt: rightBase / PT_TO_MM,
     legendBasePt: legendBase / PT_TO_MM,
+    calendarBasePt: calStdPt,
+    calendarPt: calTop.size / PT_TO_MM,
+    calendarBottomPt: calBot.size / PT_TO_MM,
     headerBottom: TOP_MARGIN + headerH,
     subtitle,
     plot: { x0, x1, y0: plotTop, y1: plotBottom },
@@ -1358,6 +1402,7 @@ function layoutAt(file: PlanFile, opts: LayoutOptions, measure: Measure, scale: 
     changes: changeMarks(items, changeOf, axis),
     todayX: opts.today ? xOfDate(opts.today) : null,
     progress,
+    baselineStyle: file.plan.layout.baselineStyle ?? 'thin',
     images,
     arrows: placeArrows(file.plan.layout.images ?? [], images, W, H, (id) => {
       const it = items.find((i) => i.id === id);
@@ -1417,11 +1462,11 @@ function grow(it: BoxItem, target: number) {
   }
 }
 
-/** Deler linjene i biter med egen farge der teksten har det. Datoene i boksen og ved milepælen får ingen. */
+/** Deler linjene i biter med egen farge eller understreking der teksten har det. Datoene i boksen og ved milepælen får ingen. */
 function paintText(item: Item, box: Box) {
   const paint = (t: TextBlock | null | undefined, from: number, to?: number) => {
     if (!t) return;
-    const runs = colorLines(box.text, box.textColors, t.lines.slice(from, to));
+    const runs = styleLines(box.text, box.textColors, box.underlines, t.lines.slice(from, to));
     if (runs) t.runs = [...new Array<undefined>(from).fill(undefined), ...runs];
   };
   if (item.kind === 'box') {
@@ -1526,9 +1571,12 @@ function buildPieces(
       // Datoraden står ved siden av teksten, så teksten får litt mindre plass i bredden
       lines = rotatedLines(nameLines, tw - 2 * PAD_X - (dt ? ds * LINE_HEIGHT : 0), bs, measure, box.height ? box.height * lh - 2 * PAD_Y - 1 : 0);
       item.h = Math.max(Math.max(widest(lines, bs, measure), dt ? measure(dt, ds) : 0) + 2 * PAD_Y + 1, marksH());
-      const at = textAtOf(box);
-      if (at !== undefined) item.textAt = at;
-      item.text = { x: bx0 + tw / 2, y: item.h / 2, lines: dt ? [...lines, dt] : lines, size: bs, color: textColor, anchor: 'middle', rotate: box.rotation, ...sub(lines.length, textColor, bg) };
+      // Linjene står side om side, så tekstblokken er like bred som linjene er høye til sammen
+      const pos = posOf(box);
+      const bw = linesHeight(lines.length + (dt ? 1 : 0), bs, dt ? 1 : 0, ds);
+      item.textAt = pos.y;
+      item.tsize = { w: bw + 2 * PAD_X, h: item.h, inset: inset() };
+      item.text = { x: placedRotated(pos.x, bx0, tw, PAD_X, bw), y: item.h / 2, lines: dt ? [...lines, dt] : lines, size: bs, color: textColor, anchor: 'middle', rotate: box.rotation, ...sub(lines.length, textColor, bg) };
       pieces.push({ item, fx0: bx0, fx1: bx1, h: item.h, sortX: bx0, sortW: w });
       continue;
     }
@@ -1568,7 +1616,11 @@ function buildPieces(
           if (best.m) item.marks = best.m;
           item.h = Math.max(h, marksH());
           const tw = w - inset();
-          item.text = { ...alignedText(alignOf(box), bx0, tw, PAD_X), y: firstBase(best.ls.length), lines, size: bs, color: textColor, ...(bold ? { bold } : {}), ...sub(best.ls.length, textColor, bg) };
+          const pos = posOf(box);
+          const bw = Math.max(widest(best.ls, bs, measure, bold), widest(best.dr, ds, measure));
+          item.textAt = pos.y;
+          item.tsize = { w: bw + 2 * PAD_X, h, inset: inset() };
+          item.text = { ...placedText(pos.x, bx0, tw, PAD_X, bw), y: firstBase(best.ls.length), lines, size: bs, color: textColor, ...(bold ? { bold } : {}), ...sub(best.ls.length, textColor, bg) };
         }
       }
     }
@@ -1620,10 +1672,10 @@ function buildPieces(
 
   // Høyde og plass valgt i appen
   const byId = new Map(lane.boxes.map((b) => [b.id, b]));
-  // Egen farge på deler av teksten, når linjene er brutt for hver variant
+  // Egen farge og understreking på deler av teksten, når linjene er brutt for hver variant
   for (const p of pieces) {
     const box = byId.get(p.item.id);
-    if (box && hasTextColors(box.textColors)) for (const v of p.alts ?? [p]) paintText(v.item, box);
+    if (box && (hasTextColors(box.textColors) || hasUnderlines(box.underlines))) for (const v of p.alts ?? [p]) paintText(v.item, box);
   }
   for (const p of pieces) {
     const box = byId.get(p.item.id);
@@ -1635,14 +1687,17 @@ function buildPieces(
     if (box.spanTo !== undefined) {
       // Multi Lane-boks: bare tekstfeltet øverst tar plass i lanen. Høyden settes når lanene er lagt ut.
       Object.assign(p.item as BoxItem, { header: true, span: true, minH: p.item.h });
-      // Tekst i midten: da holdes bare kanten øverst av, og teksten flyttes når høyden er kjent
-      if (box.textMiddle) p.h = PAD_Y * 2;
+      // Teksten lenger ned: da holdes bare kanten øverst av, og teksten flyttes når høyden er kjent
+      if (posOf(box).y > 0 || box.textLane) p.h = PAD_Y * 2;
       continue;
     }
     if (box.header) {
       (p.item as BoxItem).header = true;
-      // Uten tekst stenger bare kanten øverst
-      p.band = box.text.trim() || datesShown(box, file) ? p.item.h : PAD_Y * 2;
+      // Uten tekst stenger bare kanten øverst. Teksten nederst: boksen blir så mye høyere enn innholdet.
+      const hasText = !!box.text.trim() || datesShown(box, file);
+      const foot = hasText && posOf(box).y > 0;
+      p.band = hasText && !foot ? p.item.h : PAD_Y * 2;
+      if (foot) p.foot = p.item.h;
     }
     const target = (box.height ?? 0) * lh;
     for (const v of p.alts ?? [p]) {
@@ -1706,13 +1761,13 @@ interface ArrangeRequest {
  * Ved lik høyde foretrekkes rekkefølgen som ligger nærmest tidligst først, så planen er lett å lese.
  * Gir null når ingen rekkefølge er lavere enn den vanlige. Brikker med fast plass står der de står.
  */
-export function tightestOrder<P extends { alts?: { fx0: number; fx1: number; h: number }[]; fx0: number; fx1: number; h: number; lock?: number; band?: number }>(pieces: P[], gap = GAP): P[] | null {
+export function tightestOrder<P extends { alts?: { fx0: number; fx1: number; h: number }[]; fx0: number; fx1: number; h: number; lock?: number; band?: number; foot?: number }>(pieces: P[], gap = GAP): P[] | null {
   const free = pieces.map((_, i) => i).filter((i) => pieces[i].lock === undefined);
   if (free.length < 2) return null;
   const fixed = pieces.map((_, i) => i).filter((i) => pieces[i].lock !== undefined);
   const height = (seq: number[]) => {
     const order = [...fixed, ...seq];
-    const placed = packVariants(order.map((i) => ({ alts: pieces[i].alts ?? [pieces[i]], lock: pieces[i].lock, band: pieces[i].band })), gap);
+    const placed = packVariants(order.map((i) => ({ alts: pieces[i].alts ?? [pieces[i]], lock: pieces[i].lock, band: pieces[i].band, foot: pieces[i].foot })), gap);
     return placed.reduce((m, r, j) => Math.max(m, r.y + (pieces[order[j]].alts ?? [pieces[order[j]]])[r.k].h), 0);
   };
   const rank = new Map(free.map((i, k) => [i, k]));
@@ -1963,6 +2018,20 @@ interface WeekFit {
     Er kolonnene for smale også til det, står de fortsatt loddrett, men bare for annenhver eller hver
     fjerde uke (uke 1 er alltid med). Loddrett gir flere numre enn liggende, siden et loddrett tall
     bare tar sifferhøyden i bredden. */
+/** Radhøyder og plassering av teksten i kalenderen for en tekststørrelse (i mm). */
+function calendarGeometry(size: number, axis: TimeAxis, ny: boolean, measure: Measure) {
+  const rowH = size * 1.8;
+  // Månedsvisning: loddrette månedsnavn, raden må være høy nok til "Mai"/"Des"
+  const colW = axis.columns.length ? (axis.x1 - axis.x0) / axis.columns.length : 0;
+  // Ny stil: vannrette månedsnavn når de får plass
+  const rotateMonths = axis.mode === 'month' && !(ny && measure('Aug', size, true) + 1.5 <= colW);
+  const monthRowH = rotateMonths ? Math.max(rowH, measure('Aug', size, true) + 2.5) : rowH;
+  const weekFit = axis.mode === 'week' ? fitWeekLabels(colW, size, rowH, measure) : undefined;
+  // Excel-lik ukesvisning har to rader: «Okt 28» og ukenummer
+  const h = axis.mode === 'month' ? rowH + monthRowH : (ny ? rowH * 2 : rowH) + weekFit!.h;
+  return { size, rowH, monthRowH, rotateMonths, weekFit, h };
+}
+
 function fitWeekLabels(colW: number, size: number, rowH: number, measure: Measure): WeekFit {
   const cw = colW - 0.4;
   if (measure('53', size) <= cw) return { size, step: 1, rotate: false, h: rowH };
@@ -2219,13 +2288,17 @@ function progressMarks(items: Item[], file: PlanFile, axis: TimeAxis): ProgressM
     if (!ts.length) continue;
     const done = showDone ? Math.min(1, Math.max(0, ts.reduce((s, t) => s + t.percentComplete, 0) / ts.length / 100)) : null;
     let base: ProgressMark['base'] = null;
-    if (showBase && !span) {
-      const bs = ts.map((t) => t.baselineStart).filter((d): d is string => !!d).sort()[0];
-      const bf = ts.map((t) => t.baselineFinish).filter((d): d is string => !!d).sort().pop();
-      if (bs && bf && bf >= bs) {
-        const s = parseIso(bs);
-        const f = parseIso(bf);
-        if (f >= axis.start && s < axis.end) base = { x0: axis.xStart(Math.max(s, axis.start)), x1: axis.xEnd(Math.min(f, last)) };
+    const bl = showBase && !span ? boxBaseline(ts) : null;
+    if (bl) {
+      const s = parseIso(bl.start);
+      const f = parseIso(bl.finish);
+      if (f >= axis.start && s < axis.end) {
+        const x1 = axis.xEnd(Math.min(f, last));
+        // Avviket går fra baseline-slutt til der boksen slutter nå
+        const now = parseIso(boxes.get(it.id)?.resolved?.finish ?? '');
+        const xNow = Number.isNaN(now) ? x1 : axis.xEnd(Math.min(Math.max(now, axis.start), last));
+        const slip = Number.isNaN(now) || now === f || Math.abs(xNow - x1) < 0.05 ? null : { x0: Math.min(x1, xNow), x1: Math.max(x1, xNow), late: now > f };
+        base = { x0: axis.xStart(Math.max(s, axis.start)), x1, start: bl.start, finish: bl.finish, color: baselineColor(it.fill, it.border), slip };
       }
     }
     if (done !== null || base) marks.push({ id: it.id, x0: it.x0, x1: it.x1, y: it.y, h: it.h, done, xDone: done ? doneX(it, done) : it.x0, base, ...(span ? { behind: true } : {}) });

@@ -12,12 +12,14 @@ import { arrangeLanes, computeLayout, DEFAULT_MIN_TEXT_PT, DEFAULT_TITLE_PT, fit
 import type { Paper } from './sheet';
 import { renderPlan } from './render/svg';
 import { canvasMeasure } from './render/measure';
+import { loadNoteFont, renderNote } from './note';
 import { createViewer } from './viewer';
 import { createSearch } from './search';
 import { plainText } from './format/text';
 import { formatLong } from './layout/dates';
 import { createEditor } from './editor';
 import { createFocus } from './focus';
+import { createBaselineFocus } from './baselinefocus';
 import { dropHidden, shownImages } from './criticalonly';
 import { findBox, snapshotOf } from './editmodel';
 import { toggleTodo } from './comment';
@@ -146,6 +148,7 @@ const focus = createFocus(host, () => plan, $<HTMLElement>('#focus-bar'), () => 
   toggleTodo(b, line);
   draw();
 });
+const baselineFocus = createBaselineFocus(host, $<HTMLElement>('#baseline-focus-bar'), () => syncBaselineControls());
 const search = createSearch($<HTMLInputElement>('#search'), $('#search-count'), () => plan);
 // Datafanen følger planen: tabellen tegnes på nytt etter hver tegning mens den vises
 const dataSection = $<HTMLElement>('#data-view');
@@ -409,6 +412,7 @@ function draw() {
   editor.afterDraw(svg, layout);
   search.afterDraw(svg);
   focus.afterDraw(svg, layout);
+  baselineFocus.afterDraw(svg, layout);
   syncUnsaved();
   if (!dataSection.hidden) dataView.refresh();
   const ms = Math.round(performance.now() - t0);
@@ -576,7 +580,7 @@ function showPlan(p: PlanFile, name: string, warnings: string[], note?: HTMLElem
   if (note) info.append(note);
   if (warnings.length) info.append(details(`${warnings.length} ting å se på`, [['', warnings]]));
   info.append(status, suggest, saveStatus);
-  for (const id of ['#print', '#save-menu', '#save-work', '#save-share', '#save-per-trade', '#copy-png', '#edit', '#search', '#view-data']) $<HTMLButtonElement>(id).disabled = false;
+  for (const id of ['#print', '#save-menu', '#save-work', '#save-share', '#save-per-trade', '#save-anon', '#copy-png', '#edit', '#search', '#view-data']) $<HTMLButtonElement>(id).disabled = false;
   draw();
 }
 
@@ -781,9 +785,8 @@ function syncControls() {
   $<HTMLInputElement>('#show-legend').checked = opts.showLegend ?? plan?.plan.options.legend ?? true;
   $<HTMLInputElement>('#show-today').checked = !!plan?.plan.layout.todayLine;
   syncProgressControls();
-  $<HTMLInputElement>('#show-baseline').checked = !!plan?.plan.layout.showBaseline;
+  syncBaselineControls();
   syncDateControls();
-  $<HTMLInputElement>('#show-baseline').disabled = !plan?.tasks.some((t) => t.baselineFinish);
   const rev = plan?.plan.layout.revision;
   $<HTMLInputElement>('#rev-on').checked = !!rev?.on;
   $<HTMLInputElement>('#rev-on').disabled = !plan;
@@ -924,8 +927,28 @@ for (const [id, key] of [['#show-progress', 'showProgress'], ['#show-baseline', 
     if (!plan) return;
     plan.plan.layout[key] = (e.target as HTMLInputElement).checked;
     syncProgressControls();
+    syncBaselineControls();
     draw();
   });
+// Baseline som tynn grå strek (standard, lagres ikke), i boksens farge eller med avviket, og fokus på skjermen
+function syncBaselineControls() {
+  const on = !!plan?.plan.layout.showBaseline;
+  const has = !!plan?.tasks.some((t) => t.baselineFinish);
+  $<HTMLInputElement>('#show-baseline').checked = on;
+  $<HTMLInputElement>('#show-baseline').disabled = !has;
+  $<HTMLElement>('#baseline-style-row').hidden = !on || !has;
+  $<HTMLElement>('#baseline-focus-row').hidden = !on || !has;
+  $<HTMLSelectElement>('#baseline-style').value = plan?.plan.layout.baselineStyle ?? 'thin';
+  $<HTMLInputElement>('#baseline-focus').checked = baselineFocus.on;
+}
+$<HTMLSelectElement>('#baseline-style').addEventListener('change', (e) => {
+  if (!plan) return;
+  const v = (e.target as HTMLSelectElement).value;
+  if (v === 'color' || v === 'deviation') plan.plan.layout.baselineStyle = v;
+  else delete plan.plan.layout.baselineStyle;
+  draw();
+});
+$<HTMLInputElement>('#baseline-focus').addEventListener('change', (e) => baselineFocus.set((e.target as HTMLInputElement).checked));
 // Fremdrift som stripe (standard, lagres ikke) eller som felt i boksen
 function syncProgressControls() {
   const on = !!plan?.plan.layout.showProgress;
@@ -1087,7 +1110,11 @@ const focusPick = () => ({ trades: focus.trades, marks: focus.marks, bothMarks: 
 // Samme nedtoning som på skjermen
 const DIM_OPACITY = 0.15;
 /** Lager PDF-en (hele planen, eller bare valgte fag) og filnavnet den foreslås lagret som. */
-async function makePdf(variant: PdfVariant, pick?: TradePick, critical?: Set<string>): Promise<{ pdf: Uint8Array; name: string; missing: Set<string> }> {
+/** Anonym kopi: false, eller om bildene skal byttes ut ('bilder-ut') eller være med ('med-bilder'). */
+type Anon = false | 'bilder-ut' | 'med-bilder';
+/** Filnavnet til den anonyme kopien. Nøytralt, så det ikke røper prosjektet. */
+const ANON_NAME = 'anonymisert-plan_arbeidsfil.pdf';
+async function makePdf(variant: PdfVariant, pick?: TradePick, critical?: Set<string>, anonymous: Anon = false): Promise<{ pdf: Uint8Array; name: string; missing: Set<string> }> {
   if (!plan || !shown) throw new Error('Ingen plan er åpen');
   const sh = shown;
   const onlyTrades = pick?.trades ?? [];
@@ -1097,7 +1124,7 @@ async function makePdf(variant: PdfVariant, pick?: TradePick, critical?: Set<str
   // Utkikken får perioden i filnavnet, så den ikke forveksles med hele planen
   const lookTag = lookWindow ? `_utkikk-${lookWindow.tag}` : '';
   const critTag = critical ? '_kritisk-linje' : '';
-  const name = `${baseName}${SUFFIX[variant]}${lookTag}${fileTag}${critTag}.pdf`;
+  const name = anonymous ? ANON_NAME : `${baseName}${SUFFIX[variant]}${lookTag}${fileTag}${critTag}.pdf`;
   // Appens valg følger med i planen, så arbeidsfilen åpnes likt igjen
   // Tekst deles med planen i stedet for å kopieres, så bildene ikke tar minne én gang til
   const saved: PlanFile = snapshotOf(plan);
@@ -1154,12 +1181,43 @@ async function makePdf(variant: PdfVariant, pick?: TradePick, critical?: Set<str
     dropHidden(svg, critical);
     target = { layout, svg };
   }
+  // Anonym kopi: tekst og bilder byttes ut, og arket tegnes på nytt fra kopien
+  if (anonymous) {
+    const { anonymizePlan } = await import('./anonymize');
+    await Promise.all((saved.plan.layout.images ?? []).flatMap((im) => (im.note ? [loadNoteFont(im.note)] : [])));
+    // Ordene velges like brede som originalene i både vanlig og fet skrift, så lanes og bokser får samme høyde
+    anonymizePlan(saved, { placeholder, renderNote, widthOf: (t) => measure(t, 1) + measure(t, 1, true), keepImages: anonymous === 'med-bilder' });
+    const v = viewOf(saved);
+    const layout = computeLayout(v.plan, v.opts, measure);
+    target = { layout, svg: renderPlan(layout) };
+  }
   const missing = new Set<string>();
   const pdf = await exportPdf(target.layout, target.svg, saved, variant, __APP_VERSION__, missing);
   return { pdf, name, missing };
 }
 
-async function save(variant: PdfVariant, btn: HTMLButtonElement, pick?: TradePick, again = false, critical?: Set<string>) {
+/** Grå plassholder med kryss for et bilde i den anonyme kopien. Tegnes lite; størrelsen på arket står i planen. */
+function placeholder([w, h]: [number, number]): string {
+  const k = Math.min(1, 240 / Math.max(w, h));
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(w * k));
+  c.height = Math.max(1, Math.round(h * k));
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#D9D9D9';
+  g.fillRect(0, 0, c.width, c.height);
+  g.strokeStyle = '#8C8C8C';
+  g.lineWidth = 2;
+  g.strokeRect(1, 1, c.width - 2, c.height - 2);
+  g.beginPath();
+  g.moveTo(0, 0);
+  g.lineTo(c.width, c.height);
+  g.moveTo(c.width, 0);
+  g.lineTo(0, c.height);
+  g.stroke();
+  return c.toDataURL('image/png');
+}
+
+async function save(variant: PdfVariant, btn: HTMLButtonElement, pick?: TradePick, again = false, critical?: Set<string>, anonymous: Anon = false) {
   if (!plan || !shown) return;
   btn.disabled = true;
   saveStatus.textContent = 'Lager PDF …';
@@ -1168,10 +1226,13 @@ async function save(variant: PdfVariant, btn: HTMLButtonElement, pick?: TradePic
     // PDF-en lages før Lagre som-dialogen. Dialogen tømmer filen du velger med en gang, så feiler
     // noe etterpå, står du igjen med en tom arbeidsfil. Nå er PDF-en ferdig før filen røres.
     const picker = (window as unknown as { showSaveFilePicker?: (o: object) => Promise<FileSystemFileHandle> }).showSaveFilePicker;
-    const { pdf, name, missing } = await makePdf(variant, pick, critical);
+    const pdfOpts = (name: string) => ({ suggestedName: name, types: [{ description: 'PDF', accept: { 'application/pdf': ['.pdf'] } }] });
+    // Den anonyme kopien tar lengst tid å lage, så klikket gjelder ikke lenger når den er ferdig.
+    // Den er alltid en ny fil, så dialogen kan komme først uten at noe arbeid står i fare.
+    let handle: FileSystemFileHandle | null = anonymous && picker ? await picker(pdfOpts(ANON_NAME)) : again && variant === 'arbeidsfil' ? workHandle : null;
+    const { pdf, name, missing } = await makePdf(variant, pick, critical, anonymous);
     const blob = new Blob([pdf as BlobPart], { type: 'application/pdf' });
-    const pickOpts = { suggestedName: name, types: [{ description: 'PDF', accept: { 'application/pdf': ['.pdf'] } }] };
-    let handle: FileSystemFileHandle | null = again && variant === 'arbeidsfil' ? workHandle : null;
+    const pickOpts = pdfOpts(name);
     if (picker && !handle) {
       try {
         handle = await picker(pickOpts);
@@ -1206,7 +1267,8 @@ async function save(variant: PdfVariant, btn: HTMLButtonElement, pick?: TradePic
       saveStatus.textContent += ` Disse tegnene finnes ikke i skriften og står som «?» i PDF-en: ${[...missing].slice(0, 12).join(' ')}.`;
       saveStatus.className = 'error small';
     }
-    if (variant === 'arbeidsfil') {
+    if (anonymous) saveStatus.textContent = `Lagret ${handle?.name ?? name} (${kb} kB). ${anonymous === 'med-bilder' ? 'Teksten er byttet ut, bildene er med' : 'Tekst og bilder er byttet ut'}; planen du har åpen, er uendret.`;
+    if (variant === 'arbeidsfil' && !anonymous) {
       editor.markSaved();
       savedSettings = settingsNow();
       if (handle) workHandle = handle;
@@ -1296,6 +1358,15 @@ $<HTMLButtonElement>('#copy-png').addEventListener('click', async (e) => {
 });
 $<HTMLButtonElement>('#save-work').addEventListener('click', (e) => save('arbeidsfil', e.currentTarget as HTMLButtonElement));
 $<HTMLButtonElement>('#save-share').addEventListener('click', (e) => save('deling', e.currentTarget as HTMLButtonElement));
+// Anonym kopi: først valget om bildene, så lagringsdialogen. Klikket i valget gjør at dialogen kan åpnes med en gang.
+const anonDialog = $<HTMLDialogElement>('#anon-dialog');
+$<HTMLButtonElement>('#save-anon').addEventListener('click', () => anonDialog.showModal());
+$<HTMLButtonElement>('#anon-cancel').addEventListener('click', () => anonDialog.close());
+for (const [id, how] of [['#anon-replace', 'bilder-ut'], ['#anon-keep', 'med-bilder']] as const)
+  $<HTMLButtonElement>(id).addEventListener('click', () => {
+    anonDialog.close();
+    void save('arbeidsfil', $<HTMLButtonElement>('#save-anon'), undefined, false, undefined, how);
+  });
 $<HTMLButtonElement>('#save-trades').addEventListener('click', (e) => save('deling', e.currentTarget as HTMLButtonElement, { ...focusPick(), mode: 'bare' }));
 $<HTMLButtonElement>('#save-critical').addEventListener('click', (e) => {
   const keep = editor.criticalView();

@@ -146,16 +146,18 @@ body { margin: 0; background: var(--bg); display: flex; flex-direction: column; 
 .set-switch + .set-switch { border-top: 1px solid var(--border); padding-top: 8px; margin-top: 2px; }
 .set-switch strong { display: block; font-weight: 500; }
 .set-switch small { display: block; font-size: 12px; color: var(--muted); }
-.set-switch input { appearance: none; -webkit-appearance: none; position: relative; flex: none; width: 34px; height: 20px; margin: 0; border-radius: 10px; background: var(--border); cursor: pointer; transition: background-color 160ms ease-out; }
-.set-switch input::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / 0.25); transition: transform 160ms ease-out; }
-.set-switch input:checked { background: var(--accent); }
-.set-switch input:checked::after { transform: translateX(14px); }
+.set-switch input, .set-sub-toggle input { appearance: none; -webkit-appearance: none; position: relative; flex: none; width: 34px; height: 20px; margin: 0; border-radius: 10px; background: var(--border); cursor: pointer; transition: background-color 160ms ease-out; }
+.set-switch input::after, .set-sub-toggle input::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / 0.25); transition: transform 160ms ease-out; }
+.set-switch input:checked, .set-sub-toggle input:checked { background: var(--accent); }
+.set-switch input:checked::after, .set-sub-toggle input:checked::after { transform: translateX(14px); }
 /* Valg som hører til bryteren over (datoformat): rykket inn under teksten, uten egen skillelinje */
 .set-switch-sub { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 2px 0 8px; color: var(--muted); font-size: 13px; }
 .set-switch-sub[hidden] { display: none; }
 .set-switch-sub select { flex: none; min-width: 11em; }
+.set-switch-sub small { display: block; font-size: 12px; }
+.set-sub-toggle { cursor: pointer; }
 .set-switch-sub + .set-switch { border-top: 1px solid var(--border); padding-top: 8px; margin-top: 2px; }
-.set-switch input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.set-switch input:focus-visible, .set-sub-toggle input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .set-switch:has(input:disabled) { opacity: 0.5; cursor: default; }
 @media (prefers-reduced-motion: reduce) { .set-switch input, .set-switch input::after { transition: none; } }
 .set-nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
@@ -441,6 +443,19 @@ details summary { cursor: pointer; font-size: 13px; }
 #panel .group button { flex: 1 1 0; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 4px 4px; font-size: 12px; white-space: nowrap; }
 #panel .group button .pico { width: 13px; height: 13px; }
 #panel .group.stepper button { flex: 0 0 32px; font-size: 15px; line-height: 1; }
+/* Plassering av teksten: ni punkter som ankeret i et bildeprogram, navnet på valget ved siden av */
+#panel .place-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+#panel .place-grid { display: grid; grid-template-columns: repeat(3, 22px); grid-auto-rows: 16px; gap: 1px; padding: 2px; border-radius: 6px; background: var(--track); flex: none; }
+#panel .place-grid button { display: flex; align-items: center; justify-content: center; margin: 0; padding: 0; border: 1px solid transparent; border-radius: 4px; background: none; cursor: pointer; }
+#panel .place-grid button i { width: 4px; height: 4px; border-radius: 50%; background: var(--muted); opacity: 0.55; }
+#panel .place-grid button:hover:not([aria-pressed='true'], :disabled) { background: var(--track-hover); }
+#panel .place-grid button:hover:not([aria-pressed='true'], :disabled) i { opacity: 1; }
+#panel .place-grid button[aria-pressed='true'] { background: var(--seg-on); border-color: var(--border); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
+#panel .place-grid button[aria-pressed='true'] i { width: 6px; height: 6px; background: var(--accent); opacity: 1; }
+#panel .place-grid button:disabled { cursor: not-allowed; }
+#panel .place-grid button:disabled i { opacity: 0.2; }
+#panel .place-grid button:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+#panel .place-name { font-size: 12px; color: var(--text); min-width: 0; }
 #panel .group.stepper .step-val { flex: 1; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-variant-numeric: tabular-nums; }
 .pswitch { display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; }
 .pswitch .mark-ico { width: 16px; height: 16px; margin-right: 8px; vertical-align: -3px; }
@@ -543,6 +558,7 @@ dialog.ask p { margin: 0 0 10px; font-size: 14px; line-height: 1.45; }
 #panel .crit-dot { width: 14px; height: 3px; border-radius: 2px; flex: none; }
 /* Velg boksen en egen boks skal følge */
 .sheet-host.follow-mode, .sheet-host.follow-mode g[data-id] { cursor: crosshair; }
+.sheet-host.textmove-mode, .sheet-host.textmove-mode g[data-id] { cursor: move; }
 .follow-acts { gap: 16px; }
 /* Kritisk linje: rød som linjen i planen, og fylt når du merker bokser */
 #critical-mode { --crit: #D00000; color: var(--crit); border-color: color-mix(in srgb, var(--crit) 55%, transparent); font-weight: 600; }
@@ -606,6 +622,14 @@ a.comment-link:hover { text-decoration-thickness: 2px; }
 .work { position: relative; }
 .focus-bar { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 8px; max-width: calc(100% - 32px); padding: 4px 6px 4px 12px; border: 1px solid var(--accent); border-radius: 8px; background: var(--surface); color: var(--text); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12); font-size: 13px; }
 .focus-bar[hidden] { display: none; }
+/* Baseline-fokus: boksene, merkene og bildene dempes; baseline tegnes på nytt kraftig oppå (baselinefocus.ts) */
+.baseline-focus svg > g.items, .baseline-focus svg > g.marks, .baseline-focus svg > g.images, .baseline-focus svg > g.progress { opacity: 0.28; }
+/* «Flytt teksten»: forklaringen på én linje og tastene under, så linjen ikke blir lang og tynn */
+#textmove-bar .textmove-text { display: flex; flex-direction: column; gap: 3px; max-width: 30em; padding: 3px 0; line-height: 1.35; }
+.textmove-keys { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+.textmove-keys kbd { font: inherit; font-size: 11px; padding: 0 5px; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; background: var(--bg); color: var(--text); }
+.textmove-keys kbd + kbd, .textmove-keys kbd:nth-of-type(2) { margin-left: 8px; }
+.textmove-keys kbd.on { border-color: var(--accent); background: var(--accent); color: #fff; }
 /* Slå sammen lanes: teksten brytes heller enn at linjen blir bredere enn arket */
 .lanemerge-bar .lanemerge-text { min-width: 0; }
 .lanemerge-bar select { flex: none; max-width: 14em; font: inherit; padding: 3px 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); }
@@ -703,11 +727,19 @@ a.comment-link:hover { text-decoration-thickness: 2px; }
 .sheet-host .lane-col-edge, .sheet-host .bar-edge { cursor: col-resize; }
 .sheet-host .lane-col-edge:hover, .sheet-host .bar-edge:hover { stroke: rgba(31, 95, 191, 0.35); }
 /* Farge på deler av boksteksten: strek under i fargen i feltet, og «A» med fargestrek som i Word og Excel */
-#panel .ta-mirror .tc-mark { text-decoration: underline 2px var(--tc); text-underline-offset: 3px; text-decoration-skip-ink: none; }
+#panel .ta-mirror .tc-mark { text-decoration: underline 2px var(--tc); text-underline-offset: 4px; text-decoration-skip-ink: none; }
+/* Understreket tekst: tynn strek i tekstens farge rett under ordet, som understreking ser ut */
+#panel .ta-mirror .ul-mark { text-decoration: underline 1px var(--text); text-underline-offset: 1.5px; text-decoration-skip-ink: none; }
 #panel .tc-tools button { flex: 0 0 auto; min-height: 26px; }
 #panel .tc-tools .tc-apply, #panel .tc-tools .tc-more { width: 36px; }
 #panel .tc-tools .tc-clear { flex: 1 1 auto; }
-#panel .tc-tools button:disabled { opacity: 0.45; cursor: default; }
+#panel .tc-tools button:disabled, #panel .tc-under:disabled { opacity: 0.45; cursor: default; }
+/* «U» står for seg ved siden av fargeknappene */
+#panel .tc-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
+#panel .tc-line .tc-tools { flex: 1 1 auto; min-width: 0; }
+#panel .tc-under-g { flex: 0 0 auto; width: auto; }
+#panel .tc-under-g .tc-under { flex: 0 0 36px; min-height: 26px; }
+.tc-u { font-size: 13px; font-weight: 700; line-height: 1; text-decoration: underline 1.5px; text-underline-offset: 2px; }
 .tc-a { display: inline-block; font-size: 13px; font-weight: 700; line-height: 1; padding-bottom: 1px; border-bottom: 3px solid var(--tc); }
 .tc-more .pico { transform: rotate(90deg); transition: transform 0.15s ease-out; }
 .tc-more[aria-expanded='true'] .pico { transform: rotate(-90deg); }

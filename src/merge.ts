@@ -2,7 +2,7 @@
 // Datoer, tekst, fag og lanes kommer fra Project. Det brukeren har endret i appen blir stående.
 import type { Box, BoxChange, BoxFollow, Lane, PlanFile } from './format/types';
 import { plainText } from './format/text';
-import { remapRuns } from './format/textcolor';
+import { carryTextStyles } from './format/textcolor';
 import { applyFollows } from './links';
 import { followMerged } from './lanemerge';
 
@@ -35,9 +35,9 @@ export interface MergeReport {
 }
 
 /** Felt som bare settes i appen og følger boksen. */
-const APP_FIELDS = ['fill', 'textColor', 'callout', 'calloutSide', 'height', 'top', 'hidden', 'header', 'spanTo', 'spanEnd', 'compactTop', 'compactSpanEnd', 'textMiddle', 'textAlign', 'textAt', 'bold', 'front', 'transparency', 'hatch', 'milestoneStyle', 'critical', 'loud', 'night', 'custom', 'textScale', 'calloutWidthCm', 'showDates', 'comment'] as const;
+const APP_FIELDS = ['fill', 'textColor', 'callout', 'calloutSide', 'height', 'top', 'hidden', 'header', 'spanTo', 'spanEnd', 'compactTop', 'compactSpanEnd', 'textMiddle', 'textAlign', 'textAt', 'textPos', 'textLane', 'bold', 'front', 'transparency', 'hatch', 'milestoneStyle', 'critical', 'loud', 'night', 'custom', 'textScale', 'calloutWidthCm', 'showDates', 'comment'] as const;
 /** Valg fra appen som ligger i plan.layout. */
-const APP_LAYOUT = ['orientation', 'heightMode', 'textSize', 'paper', 'style', 'fitToSheet', 'minTextSize', 'titleSize', 'title', 'headerRight', 'showLegend', 'showBottomCalendar', 'minHolidayDays', 'calendarMode', 'calendarRange', 'logo', 'tradeColors', 'innerEdge', 'appTrades', 'criticalLine', 'criticalLine2', 'criticalLine3', 'lookahead', 'statusLine', 'laneTitleScale', 'laneTitleWidth', 'legendItems', 'headerRightScale', 'legendScale', 'markScale', 'customMark', 'editedAt', 'logoScale', 'calloutMaxWidthCm', 'images', 'planArea', 'showChanges', 'todayLine', 'revision', 'showProgress', 'progressStyle', 'showBaseline', 'laneGroups', 'showDates', 'dateFormat'] as const;
+const APP_LAYOUT = ['orientation', 'heightMode', 'textSize', 'paper', 'style', 'fitToSheet', 'minTextSize', 'titleSize', 'title', 'headerRight', 'showLegend', 'showBottomCalendar', 'minHolidayDays', 'calendarMode', 'calendarRange', 'logo', 'tradeColors', 'innerEdge', 'appTrades', 'criticalLine', 'criticalLine2', 'criticalLine3', 'lookahead', 'statusLine', 'laneTitleScale', 'laneTitleWidth', 'legendItems', 'headerRightScale', 'legendScale', 'calendarTextSize', 'calendarBottomTextSize', 'markScale', 'customMark', 'editedAt', 'logoScale', 'calloutMaxWidthCm', 'images', 'planArea', 'showChanges', 'todayLine', 'revision', 'showProgress', 'progressStyle', 'showBaseline', 'baselineStyle', 'laneGroups', 'showDates', 'dateFormat'] as const;
 
 const label = (s: string) => plainText(s) || '(uten tekst)';
 const key = (b: Box) => (b.taskIds.length ? [...b.taskIds].sort((a, c) => a - c).join(',') : '');
@@ -105,11 +105,8 @@ export function mergePlans(work: PlanFile, fresh: PlanFile): { plan: PlanFile; r
         if (rotOk) fb.rotation = ob.rotation;
         if (fb.text !== orig.text || fb.rotation !== orig.rotation) fb.original = orig;
       }
-      // Farger på deler av teksten følger teksten, også når Project har endret den
-      if (ob.textColors?.length) {
-        const runs = remapRuns(ob.textColors, ob.text, fb.text);
-        if (runs.length) fb.textColors = runs;
-      }
+      // Farger og understreking på deler av teksten følger teksten, også når Project har endret den
+      carryTextStyles(ob, fb.text, fb);
       // Flyttet til en annen lane i appen: blir der, så lenge Project ikke har flyttet den selv
       const now = oldLaneOf.get(ob)!;
       if (ob.fromLane && now.id !== lane.id) {

@@ -101,6 +101,8 @@ export function createViewer(host: HTMLElement): Viewer {
     show(next, width, height) {
       const sl = host.scrollLeft;
       const st = host.scrollTop;
+      // Ekstra plass rundt arket (f.eks. til håndtak utenfor arket) følger med, så rullingen ikke hopper
+      if (svg) next.style.margin = svg.style.margin;
       svg = next;
       wMm = width;
       hMm = height;

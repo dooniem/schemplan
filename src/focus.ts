@@ -11,6 +11,7 @@ import { icon, type IconName } from './ctxmenu';
 import { commentPreview, commentTip, createCommentCard, drawCommentMarks } from './commenttip';
 import { commentOf } from './comment';
 import type { Box } from './format/types';
+import { baselineAt, clearBaselineHover, showBaselineHover } from './baselinehover';
 
 const NS = 'http://www.w3.org/2000/svg';
 const ACCENT = '#1F5FBF';
@@ -109,14 +110,17 @@ export function createFocus(
 
   // Kort og stille: bare datoene, og først når musen har holdt seg på boksen en liten stund
   const DELAY_MS = 500;
-  const tipFor = (id: string): Node | null => {
+  /** Detaljene til boksen. Fra baseline-streken (viaBaseline) står boksens navn øverst, så det er klart hvem streken hører til. */
+  const tipFor = (id: string, viaBaseline = false): Node | null => {
     const r = rows.get(id);
     const b = boxOf.get(id);
     // Klikk på boksen åpner hele kommentaren, bare når planen vises (i redigering står den i panelet)
-    const note = b ? commentTip(b, !isEditing()) : null;
+    const note = b && !viaBaseline ? commentTip(b, !isEditing()) : null;
     if (!r || !r.finish) return note;
     const plan = getPlan();
     const dl = document.createElement('dl');
+    const head = viaBaseline ? document.createElement('strong') : null;
+    if (head) head.textContent = `Baseline for «${r.text.replace(/\s+/g, ' ').trim() || 'boks uten tekst'}»`;
     const add = (k: string, v: string | Node[]) => {
       const dt = document.createElement('dt');
       dt.textContent = k;
@@ -144,12 +148,14 @@ export function createFocus(
       }
     }
     if (r.progress) add('Ferdig', r.progress);
-    if (r.baseline) add('Baseline', r.baseline);
+    const base = L?.progress.find((m) => m.id === id)?.base;
+    if (base) add('Baseline', base.start === base.finish ? formatLong(base.finish) : `${formatLong(base.start)}–${formatLong(base.finish)}`);
+    if (r.baseline) add(base ? 'Avvik' : 'Baseline', r.baseline);
     if (r.fromProject) add('Oppdatering', r.fromProject);
-    if (!note) return dl;
+    if (!note && !head) return dl;
     // Kommentaren under datoene, med tekst og bilder
     const all = document.createDocumentFragment();
-    all.append(dl, note);
+    all.append(...(head ? [head] : []), dl, ...(note ? [note] : []));
     return all;
   };
 
@@ -161,6 +167,7 @@ export function createFocus(
     pending = '';
     tip.hidden = true;
     tipId = '';
+    clearBaselineHover(svg);
   };
   const place = () => {
     const pad = 12;
@@ -181,8 +188,11 @@ export function createFocus(
     // Knapp nede (dra eller panorer) eller berøring: ingen detaljer. Leses fra hendelsen selv, så et
     // tapt «slipp» (f.eks. etter høyreklikkmenyen) ikke stopper detaljene for godt.
     if (e.buttons !== 0 || e.pointerType === 'touch' || card.isOpen) return hideTip();
+    // Baseline-streken ligger i glippen mot boksen under, så nærhet til streken går foran boksen
+    const p = L?.progress.length ? toMm(e.clientX, e.clientY) : null;
+    const bl = p && L ? baselineAt(L.progress, p.x, p.y) : null;
     const g = (e.target as Element | null)?.closest?.('g[data-id]');
-    const id = g?.getAttribute('data-id') ?? '';
+    const id = bl ? `bl:${bl.id}` : (g?.getAttribute('data-id') ?? '');
     last = { x: e.clientX, y: e.clientY };
     if (!id) return hideTip();
     if (id === tipId) return place();
@@ -191,9 +201,11 @@ export function createFocus(
     hideTip();
     pending = id;
     timer = window.setTimeout(() => {
-      const content = tipFor(id);
+      const boxId = id.startsWith('bl:') ? id.slice(3) : id;
+      const content = tipFor(boxId, boxId !== id);
       pending = '';
       if (!content) return;
+      if (svg && L) showBaselineHover(svg, L, boxId);
       tip.replaceChildren(content);
       tip.classList.toggle('tip-wide', !!tip.querySelector('.tip-comment'));
       tip.hidden = false;
@@ -268,7 +280,8 @@ export function createFocus(
     }
     const p = toMm(e.clientX, e.clientY);
     const c = p && cellAt(p.x, p.y);
-    if (!c) return;
+    // I redigering velger klikket kalenderen for å endre tekststørrelsen, som med fagene
+    if (!c || isEditing()) return;
     let x0 = c.x0;
     let x1 = c.x1;
     // Shift utvider perioden som allerede er valgt

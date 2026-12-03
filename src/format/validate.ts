@@ -8,6 +8,7 @@ import { transparencyOk } from '../layout/transparency';
 import { tintStrengthOk, TINT_MAX, TINT_MIN } from '../layout/lanetint';
 import { isHatchDensity, isHatchPattern } from '../layout/hatch';
 import { barWidthOk, laneWidthOk, MAX_WIDTH_EM, MIN_WIDTH_EM } from '../layout/lanewidth';
+import { calendarSizeOk, CALENDAR_MAX_PT, CALENDAR_MIN_PT } from '../layout/calendartext';
 
 export interface ValidationResult {
   /** Satt når filen kan brukes. Advarsler kan likevel finnes. */
@@ -136,6 +137,8 @@ export function validatePlan(input: string | unknown): ValidationResult {
       if (lay.laneTitleScale !== undefined && !textScaleOk(lay.laneTitleScale, 3)) err('plan.layout.laneTitleScale', 'må være et tall fra 0,5 til 3');
       for (const k of ['headerRightScale', 'legendScale', 'logoScale', 'markScale'] as const)
         if (lay[k] !== undefined && !textScaleOk(lay[k])) err(`plan.layout.${k}`, 'må være et tall fra 0,5 til 2');
+      for (const k of ['calendarTextSize', 'calendarBottomTextSize'] as const)
+        if (lay[k] !== undefined && !calendarSizeOk(lay[k])) err(`plan.layout.${k}`, `må være et tall fra ${CALENDAR_MIN_PT} til ${CALENDAR_MAX_PT}`);
       if (lay.laneTitleWidth !== undefined && !laneWidthOk(lay.laneTitleWidth)) err('plan.layout.laneTitleWidth', `må være et tall fra ${MIN_WIDTH_EM} til ${MAX_WIDTH_EM}`);
       for (const k of ['title', 'headerRight'] as const) if (lay[k] !== undefined && typeof lay[k] !== 'string') err(`plan.layout.${k}`, 'må være tekst');
       if (lay.customMark !== undefined) {
@@ -150,6 +153,7 @@ export function validatePlan(input: string | unknown): ValidationResult {
       if (lay.dateFormat !== undefined) needEnum(lay, 'dateFormat', 'plan.layout', ['dm', 'dmShort', 'dmy', 'dmyyyy', 'dmon', 'dmonyyyy', 'wdm', 'week']);
       if (lay.showProgress !== undefined) needBool(lay, 'showProgress', 'plan.layout');
       if (lay.showBaseline !== undefined) needBool(lay, 'showBaseline', 'plan.layout');
+      if (lay.baselineStyle !== undefined) needEnum(lay, 'baselineStyle', 'plan.layout', ['thin', 'color', 'deviation']);
       if (lay.progressStyle !== undefined) needEnum(lay, 'progressStyle', 'plan.layout', ['stripe', 'fill']);
       if (lay.revision !== undefined) {
         const rv = lay.revision;
@@ -342,6 +346,8 @@ export function validatePlan(input: string | unknown): ValidationResult {
           err(`${bp}.critical`, 'må være true, false eller en liste med linjenumre fra 1 til 3');
         for (const k of ['hidden', 'manual', 'header', 'loud', 'night', 'custom', 'textMiddle', 'bold', 'front', 'showDates'] as const) if (b[k] !== undefined && typeof b[k] !== 'boolean') err(`${bp}.${k}`, 'må være true eller false');
         if (b.textAt !== undefined && b.textAt !== 'top' && b.textAt !== 'bottom') err(`${bp}.textAt`, 'må være top eller bottom');
+        if (b.textPos !== undefined && !(isObj(b.textPos) && [b.textPos.x, b.textPos.y].every((v) => typeof v === 'number' && v >= 0 && v <= 1))) err(`${bp}.textPos`, 'må ha x og y fra 0 til 1');
+        if (b.textLane !== undefined && typeof b.textLane !== 'string') err(`${bp}.textLane`, 'må være id-en til en lane');
         if (b.textAlign !== undefined && !['left', 'center', 'right'].includes(b.textAlign as string)) err(`${bp}.textAlign`, 'må være left, center eller right');
         if (b.transparency !== undefined && !transparencyOk(b.transparency)) err(`${bp}.transparency`, 'må være et helt tall fra 0 til 90');
         if (b.hatch !== undefined) {
@@ -380,6 +386,12 @@ export function validatePlan(input: string | unknown): ValidationResult {
             Array.isArray(b.textColors) &&
             b.textColors.every((t) => isObj(t) && Number.isInteger(t.from) && Number.isInteger(t.to) && (t.from as number) >= 0 && (t.to as number) > (t.from as number) && typeof t.color === 'string' && /^#[0-9A-Fa-f]{6}$/.test(t.color));
           if (!ok) err(`${bp}.textColors`, 'må være en liste med fra, til og farge som #RRGGBB');
+        }
+        if (b.underlines !== undefined) {
+          const ok =
+            Array.isArray(b.underlines) &&
+            b.underlines.every((t) => isObj(t) && Number.isInteger(t.from) && Number.isInteger(t.to) && (t.from as number) >= 0 && (t.to as number) > (t.from as number));
+          if (!ok) err(`${bp}.underlines`, 'må være en liste med fra og til');
         }
         if (!Array.isArray(b.taskIds) || !b.taskIds.every((n) => typeof n === 'number')) err(`${bp}.taskIds`, 'må være en liste med tall');
         const label = typeof b.id === 'string' ? `Boks ${b.id}` : bp;

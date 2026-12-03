@@ -87,7 +87,7 @@ export function hatchSection(kit: HatchKit, boxes: readonly Box[], key: string, 
   wrap.append(head, grid);
   s.append(wrap);
   if (!pattern && !mixed) {
-    s.append(el('p', { class: 'hint' }, 'Streker over fargen i boksen, for eksempel røde skrå streker på hvit boks for et område som er stengt. Teksten får et felt uten streker rundt seg.'));
+    s.append(el('p', { class: 'hint' }, 'Streker over fargen i boksen, for eksempel røde skrå streker på hvit boks for et område som er stengt. Bak teksten er strekene svake, så den er lett å lese.'));
     return;
   }
 
