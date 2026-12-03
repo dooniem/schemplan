@@ -101,3 +101,16 @@ describe('like brede ord', () => {
     }
   });
 });
+
+describe('behold bildene', () => {
+  it('bytter teksten, men lar bilder, logo og kommentarbilder stå', () => {
+    const før = rik();
+    const p = anonymizePlan(structuredClone(før), { ...deps, keepImages: true });
+    expect(p.plan.layout.images![0].data).toBe(før.plan.layout.images![0].data);
+    expect(p.plan.layout.logo!.data).toBe(før.plan.layout.logo!.data);
+    expect(p.lanes[0].boxes[0].comment!.images![0].data).toBe(før.lanes[0].boxes[0].comment!.images![0].data);
+    // Friteksten er tekst og byttes likevel
+    expect(p.plan.layout.images![1].note!.text).not.toBe('Hemmelig\nnotat');
+    expect(JSON.stringify(p)).not.toContain('Støp');
+  });
+});

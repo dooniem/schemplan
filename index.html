@@ -439,7 +439,7 @@
         </button>
         <button type="button" id="save-anon" class="pm-item" role="menuitem" disabled>
           <svg class="ctx-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l4 4v14H7z M14 3v4h4 M9.5 12h6 M9.5 15h4 M9.5 18h5"/></svg>
-          <span class="pm-text"><strong>Lagre anonymisert kopi</strong><span class="pm-desc">Planen med samme oppsett, men all tekst og alle bilder byttet ut. Til å dele oppbygningen uten innholdet.</span></span>
+          <span class="pm-text"><strong>Lagre anonymisert kopi</strong><span class="pm-desc">Planen med samme oppsett, men all tekst byttet ut, og bildene hvis du vil. Til å dele oppbygningen uten innholdet.</span></span>
         </button>
         <button type="button" id="copy-png" class="pm-item" role="menuitem" disabled>
           <svg class="ctx-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h11v11H9z M5 15V4h11 M11 18l3-3 2 2 2-2 2 2"/></svg>
@@ -517,6 +517,16 @@
       </footer>
     </dialog>
 
+
+    <dialog id="anon-dialog" class="ask no-print" aria-labelledby="anon-dialog-title">
+      <h2 id="anon-dialog-title">Lagre anonymisert kopi</h2>
+      <p>All tekst i planen byttes med tilfeldige bokstaver. Skal bildene, logoen og bildene i kommentarene også byttes med grå ruter, eller være med som de er?</p>
+      <div class="ask-actions">
+        <button type="button" id="anon-cancel" class="button">Avbryt</button>
+        <button type="button" id="anon-keep" class="button">Behold bildene</button>
+        <button type="button" id="anon-replace" class="button primary" autofocus>Bytt ut bildene</button>
+      </div>
+    </dialog>
 
     <dialog id="update-dialog" class="ask no-print" aria-labelledby="update-dialog-title">
       <h2 id="update-dialog-title">Velg arbeidsfilen som skal oppdateres</h2>

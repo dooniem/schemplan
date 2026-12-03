@@ -387,9 +387,9 @@ export const TOPICS: HelpTopic[] = [
   },
   {
     id: 'anonym', group: 'Lagre og dele', title: 'Anonymisert kopi',
-    text: `${ui('Lagre')} › ${ui('Lagre anonymisert kopi')} lagrer en kopi av planen der all tekst er byttet med tilfeldige bokstaver av samme lengde, og bilder, logo og kommentarbilder er byttet med grå ruter. Datoer, farger, størrelser og plassering er som før, og kopien kan åpnes og redigeres i appen. Planen du har åpen, endres ikke.`,
+    text: `${ui('Lagre')} › ${ui('Lagre anonymisert kopi')} lagrer en kopi av planen der all tekst er byttet med tilfeldige bokstaver av samme lengde. Før du velger hvor filen skal lagres, velger du om bilder, logo og kommentarbilder skal byttes med grå ruter eller være med som de er. Datoer, farger, størrelser og plassering er som før, og kopien kan åpnes og redigeres i appen. Planen du har åpen, endres ikke.`,
     when: `Når du vil vise hvordan en plan er bygd opp, som eksempel, mal eller for å vise et problem, uten å dele prosjektet. Åpne kopien selv før du deler den: tekstene har andre bokstaver, så linjebrudd kan bli litt annerledes.`,
-    words: 'anonym anonymisert kopi dele eksempel mal konsept skjule tekst feil', see: ['lagre'],
+    words: 'anonym anonymisert kopi dele eksempel mal konsept skjule tekst feil bilder behold', see: ['lagre'],
   },
   {
     id: 'oppdater', group: 'Lagre og dele', title: 'Oppdater fra Project',

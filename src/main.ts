@@ -1110,9 +1110,11 @@ const focusPick = () => ({ trades: focus.trades, marks: focus.marks, bothMarks: 
 // Samme nedtoning som på skjermen
 const DIM_OPACITY = 0.15;
 /** Lager PDF-en (hele planen, eller bare valgte fag) og filnavnet den foreslås lagret som. */
+/** Anonym kopi: false, eller om bildene skal byttes ut ('bilder-ut') eller være med ('med-bilder'). */
+type Anon = false | 'bilder-ut' | 'med-bilder';
 /** Filnavnet til den anonyme kopien. Nøytralt, så det ikke røper prosjektet. */
 const ANON_NAME = 'anonymisert-plan_arbeidsfil.pdf';
-async function makePdf(variant: PdfVariant, pick?: TradePick, critical?: Set<string>, anonymous = false): Promise<{ pdf: Uint8Array; name: string; missing: Set<string> }> {
+async function makePdf(variant: PdfVariant, pick?: TradePick, critical?: Set<string>, anonymous: Anon = false): Promise<{ pdf: Uint8Array; name: string; missing: Set<string> }> {
   if (!plan || !shown) throw new Error('Ingen plan er åpen');
   const sh = shown;
   const onlyTrades = pick?.trades ?? [];
@@ -1184,7 +1186,7 @@ async function makePdf(variant: PdfVariant, pick?: TradePick, critical?: Set<str
     const { anonymizePlan } = await import('./anonymize');
     await Promise.all((saved.plan.layout.images ?? []).flatMap((im) => (im.note ? [loadNoteFont(im.note)] : [])));
     // Ordene velges like brede som originalene i både vanlig og fet skrift, så lanes og bokser får samme høyde
-    anonymizePlan(saved, { placeholder, renderNote, widthOf: (t) => measure(t, 1) + measure(t, 1, true) });
+    anonymizePlan(saved, { placeholder, renderNote, widthOf: (t) => measure(t, 1) + measure(t, 1, true), keepImages: anonymous === 'med-bilder' });
     const v = viewOf(saved);
     const layout = computeLayout(v.plan, v.opts, measure);
     target = { layout, svg: renderPlan(layout) };
@@ -1215,7 +1217,7 @@ function placeholder([w, h]: [number, number]): string {
   return c.toDataURL('image/png');
 }
 
-async function save(variant: PdfVariant, btn: HTMLButtonElement, pick?: TradePick, again = false, critical?: Set<string>, anonymous = false) {
+async function save(variant: PdfVariant, btn: HTMLButtonElement, pick?: TradePick, again = false, critical?: Set<string>, anonymous: Anon = false) {
   if (!plan || !shown) return;
   btn.disabled = true;
   saveStatus.textContent = 'Lager PDF …';
@@ -1265,7 +1267,7 @@ async function save(variant: PdfVariant, btn: HTMLButtonElement, pick?: TradePic
       saveStatus.textContent += ` Disse tegnene finnes ikke i skriften og står som «?» i PDF-en: ${[...missing].slice(0, 12).join(' ')}.`;
       saveStatus.className = 'error small';
     }
-    if (anonymous) saveStatus.textContent = `Lagret ${handle?.name ?? name} (${kb} kB). Tekst og bilder er byttet ut; planen du har åpen, er uendret.`;
+    if (anonymous) saveStatus.textContent = `Lagret ${handle?.name ?? name} (${kb} kB). ${anonymous === 'med-bilder' ? 'Teksten er byttet ut, bildene er med' : 'Tekst og bilder er byttet ut'}; planen du har åpen, er uendret.`;
     if (variant === 'arbeidsfil' && !anonymous) {
       editor.markSaved();
       savedSettings = settingsNow();
@@ -1356,7 +1358,15 @@ $<HTMLButtonElement>('#copy-png').addEventListener('click', async (e) => {
 });
 $<HTMLButtonElement>('#save-work').addEventListener('click', (e) => save('arbeidsfil', e.currentTarget as HTMLButtonElement));
 $<HTMLButtonElement>('#save-share').addEventListener('click', (e) => save('deling', e.currentTarget as HTMLButtonElement));
-$<HTMLButtonElement>('#save-anon').addEventListener('click', (e) => save('arbeidsfil', e.currentTarget as HTMLButtonElement, undefined, false, undefined, true));
+// Anonym kopi: først valget om bildene, så lagringsdialogen. Klikket i valget gjør at dialogen kan åpnes med en gang.
+const anonDialog = $<HTMLDialogElement>('#anon-dialog');
+$<HTMLButtonElement>('#save-anon').addEventListener('click', () => anonDialog.showModal());
+$<HTMLButtonElement>('#anon-cancel').addEventListener('click', () => anonDialog.close());
+for (const [id, how] of [['#anon-replace', 'bilder-ut'], ['#anon-keep', 'med-bilder']] as const)
+  $<HTMLButtonElement>(id).addEventListener('click', () => {
+    anonDialog.close();
+    void save('arbeidsfil', $<HTMLButtonElement>('#save-anon'), undefined, false, undefined, how);
+  });
 $<HTMLButtonElement>('#save-trades').addEventListener('click', (e) => save('deling', e.currentTarget as HTMLButtonElement, { ...focusPick(), mode: 'bare' }));
 $<HTMLButtonElement>('#save-critical').addEventListener('click', (e) => {
   const keep = editor.criticalView();
