@@ -285,7 +285,7 @@ export interface ProgressMark {
   /** Der fremdriften står (mm), regnet i arbeidstid fra boksens start, som fremdriftsfronten. */
   xDone: number;
   /** Baseline fra første baseline-start til siste baseline-slutt, når det vises og finnes. */
-  base: { x0: number; x1: number } | null;
+  base: { x0: number; x1: number; start: string; finish: string } | null;
   /** Multi Lane-boks: stripen tegnes sammen med boksen, bak boksene som ligger oppå den. */
   behind?: boolean;
   /** Fremdriften vises også som felt i boksen (BoxItem.progressFill), i tillegg til stripen. */
@@ -2278,7 +2278,7 @@ function progressMarks(items: Item[], file: PlanFile, axis: TimeAxis): ProgressM
       if (bs && bf && bf >= bs) {
         const s = parseIso(bs);
         const f = parseIso(bf);
-        if (f >= axis.start && s < axis.end) base = { x0: axis.xStart(Math.max(s, axis.start)), x1: axis.xEnd(Math.min(f, last)) };
+        if (f >= axis.start && s < axis.end) base = { x0: axis.xStart(Math.max(s, axis.start)), x1: axis.xEnd(Math.min(f, last)), start: bs, finish: bf };
       }
     }
     if (done !== null || base) marks.push({ id: it.id, x0: it.x0, x1: it.x1, y: it.y, h: it.h, done, xDone: done ? doneX(it, done) : it.x0, base, ...(span ? { behind: true } : {}) });

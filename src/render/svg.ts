@@ -9,6 +9,7 @@ import { INNER_EDGE, insetOutline } from '../layout/inneredge';
 import { BAND_WIDTH, BEVEL_WIDTH, FRONT_WIDTH, KNOCK, UNDER_BAND, type ProgressFill } from '../layout/progressfill';
 import { UNDER_TEXT } from '../layout/hatch';
 import { carryEmptyDy } from './linedy';
+import { BASELINE_GAP, BASELINE_TICK } from '../layout/progress';
 
 // Carlito følger med appen og bygges inn i PDF-en, så skjerm og PDF blir like
 export const FONT_FAMILY = "Carlito, Calibri, 'Segoe UI', Arial, sans-serif";
@@ -367,8 +368,8 @@ export function renderPlan(L: Layout): SVGSVGElement {
     for (const m of L.progress) {
       if (m.done && !m.behind) progressStripe(m, pg);
       if (m.base) {
-        const by = m.y + m.h + 0.45;
-        node('path', { 'data-for': m.id, d: `M${r(m.base.x0)} ${r(by - 0.35)} L${r(m.base.x0)} ${r(by)} L${r(m.base.x1)} ${r(by)} L${r(m.base.x1)} ${r(by - 0.35)}`, fill: 'none', stroke: '#404040', 'stroke-width': 0.25 }, pg);
+        const by = m.y + m.h + BASELINE_GAP;
+        node('path', { 'data-for': m.id, class: 'baseline', d: `M${r(m.base.x0)} ${r(by - BASELINE_TICK)} L${r(m.base.x0)} ${r(by)} L${r(m.base.x1)} ${r(by)} L${r(m.base.x1)} ${r(by - BASELINE_TICK)}`, fill: 'none', stroke: '#404040', 'stroke-width': 0.25 }, pg);
       }
     }
   }
