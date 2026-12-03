@@ -12,6 +12,8 @@ export interface AnonDeps {
   random?: () => number;
   /** Bredde på tekst i skriften; med den blir ordene like brede som originalene. */
   widthOf?: WidthOf;
+  /** Behold bilder, logo, eget merke og kommentarbilder som de er. Bare teksten byttes. */
+  keepImages?: boolean;
 }
 
 /**
@@ -139,16 +141,16 @@ export function anonymizePlan(p: PlanFile, deps: AnonDeps): PlanFile {
       if (b.resolved) b.resolved.trade = trade(b.resolved.trade);
       if (b.comment) {
         if (b.comment.text !== undefined) b.comment.text = text(b.comment.text);
-        for (const im of b.comment.images ?? []) im.data = deps.placeholder([im.w, im.h]);
+        if (!deps.keepImages) for (const im of b.comment.images ?? []) im.data = deps.placeholder([im.w, im.h]);
       }
     }
   }
 
-  if (lay.logo) {
+  if (lay.logo && !deps.keepImages) {
     const w = 400;
     lay.logo = { ...lay.logo, data: deps.placeholder([w, Math.max(1, Math.round(w / lay.logo.aspect))]) };
   }
-  if (lay.customMark) lay.customMark = { name: text(lay.customMark.name), image: deps.placeholder([64, 64]) };
+  if (lay.customMark) lay.customMark = { name: text(lay.customMark.name), image: deps.keepImages ? lay.customMark.image : deps.placeholder([64, 64]) };
 
   for (const im of lay.images ?? []) {
     if (im.note) {
@@ -157,7 +159,7 @@ export function anonymizePlan(p: PlanFile, deps: AnonDeps): PlanFile {
       const r = deps.renderNote(im.note);
       const k = im.w / im.px[0];
       Object.assign(im, { data: r.data, px: r.px, w: r.px[0] * k, h: r.px[1] * k });
-    } else im.data = deps.placeholder(im.px);
+    } else if (!deps.keepImages) im.data = deps.placeholder(im.px);
   }
   return p;
 }
