@@ -14,6 +14,7 @@ import { BASELINE_KEYS } from './layout/baseline';
 import { CHANGE_KEYS, DEFAULT_TITLE_PT, defaultLaneTitleScale, FERIE_KEY, PROGRESS_KEY, MAX_BOX_TEXT_SCALE, MAX_TEXT_SCALE, MIN_TEXT_SCALE } from './layout/layout';
 import { PT_TO_MM } from './layout/text';
 import { todayIso } from './layout/lookahead';
+import { itemAt } from './hittest';
 import { createCtxMenu, icon, type CtxGroup, type CtxItem, type IconName } from './ctxmenu';
 import type { PlanImage } from './format/types';
 import { type AreaEdge, createAreaEdit } from './areaedit';
@@ -2615,65 +2616,14 @@ export function createEditor(host: EditorHost, sheet: HTMLElement, panel: HTMLEl
     if (!lanePick?.from && groupBarOf(e)) return null;
     return laneAt(p.y) ?? null;
   };
-  /**
-   * Boksen eller milepælen under markøren, funnet ut fra plasseringen og ikke bare elementet under
-   * markøren: callout-teksten til en boks kan ligge over naboen, grepene på valgt boks likeså, og et
-   * klikk like ved kanten skal også treffe. Overskrifts- og Multi Lane-bokser ligger bak de andre og
-   * treffes bare når ingenting annet er der. Rekkefølgen:
-   * 0. inne i en boks merket «Tegn fremst» (den minste), 1. milepælssymbolet, 2. inne i en boks (den minste), 3. like ved et milepælssymbol (det er lite),
-   * 4. callouten eller milepælsteksten, 5. inne i en overskrifts- eller Multi Lane-boks,
-   * 6. den nærmeste innenfor slingringsmonnet, der valgt boks vinner.
-   */
+  /** Boksen eller milepælen under markøren. Reglene står i hittest.ts. */
   const boxAt = (e: MouseEvent): string | null => {
     if (!active || !layoutNow) return null;
-    const p = toMm(e.clientX, e.clientY);
     // Millimeter per skjermpunkt
     const px = 1 / (svgNow?.getScreenCTM()?.a || 4);
-    type R = { x: number; y: number; w: number; h: number };
     // Skjulte bokser kan ikke treffes
     const items = shownItems(layoutNow.items, criticalView());
-    const body = (it: Item): R => (it.kind === 'box' ? { x: it.x0, y: it.y, w: it.x1 - it.x0, h: it.h } : { x: it.x - it.size / 2, y: it.y - it.size / 2, w: it.size, h: it.size });
-    const text = (it: Item): R | null => (it.kind === 'box' ? (it.callout?.box ?? null) : it.labelBox);
-    const behind = (it: Item) => it.kind === 'box' && !!(it.header || it.span);
-    const dist = (r: R) => Math.hypot(Math.max(r.x - p.x, 0, p.x - (r.x + r.w)), Math.max(r.y - p.y, 0, p.y - (r.y + r.h)));
-    /** Den minste av dem som treffes innenfor `pad`, den nærmeste først. */
-    const pick = (list: Item[], rect: (it: Item) => R | null, pad = 0): string | null => {
-      let best = Infinity;
-      let hit: string | null = null;
-      for (const it of list) {
-        const r = rect(it);
-        if (!r) continue;
-        const d = dist(r);
-        if (d > pad + 1e-9) continue;
-        const score = d * 1e6 + r.w * r.h;
-        if (score < best) [best, hit] = [score, it.id];
-      }
-      return hit;
-    };
-    const ms = items.filter((it) => it.kind === 'milestone');
-    const front = items.filter((it) => it.kind === 'box' && !behind(it));
-    const back = items.filter(behind);
-    const found =
-      pick(items.filter((it) => it.kind === 'box' && it.front), body) ??
-      pick(ms, body, 2 * px) ??
-      pick(front, body) ??
-      pick(ms, body, 10 * px) ??
-      pick([...front, ...ms], text) ??
-      pick(back, body);
-    if (found) return found;
-    const g = itemOf(e);
-    if (g) return g.getAttribute('data-id');
-    const slack = 8 * px;
-    let best = Infinity;
-    let hit: string | null = null;
-    for (const it of items) {
-      const d = Math.min(dist(body(it)), text(it) ? dist(text(it)!) : Infinity);
-      if (d > slack) continue;
-      const r = body(it);
-      const score = it.id === selected ? -1 : d * 1e6 + r.w * r.h;
-      if (score < best) [best, hit] = [score, it.id];
-    }
-    return hit;
+    return itemAt(items, toMm(e.clientX, e.clientY), px, selected, () => itemOf(e)?.getAttribute('data-id') ?? null);
   };
   sheet.addEventListener('click', (e) => {
     if (!active) return;
@@ -2698,6 +2648,14 @@ export function createEditor(host: EditorHost, sheet: HTMLElement, panel: HTMLEl
       const id = boxAt(e);
       const b = id ? findBox(host.getPlan()!, id) : null;
       if (b) setCritical([b.id], !inLine(b, critical.line));
+      return;
+    }
+    // Kantene til lane-kolonnen, gruppebaren og lanene er til å dra i. Et klikk der velger ikke boksen like ved,
+    // og et klikk på kanten mellom to lane-navn velger lanen under markøren.
+    const edgeT = (e.target as Element | null)?.closest?.('.lane-col-edge, .bar-edge, .lane-edge');
+    if (edgeT) {
+      const ln = edgeT.classList.contains('lane-edge') ? laneAt(toMm(e.clientX, e.clientY).y) : undefined;
+      if (ln) selectLane(ln.id);
       return;
     }
     const tradeG = (e.target as Element | null)?.closest?.('g[data-trade]');
@@ -2810,6 +2768,9 @@ export function createEditor(host: EditorHost, sheet: HTMLElement, panel: HTMLEl
       const ln = layoutNow.lanes.find((l) => l.id === t.closest('.lane-edge')!.getAttribute('data-lane'));
       if (ln) d = startLaneResize(ln);
     } else {
+      // I forklaringen, toppteksten og kalenderen velger et klikk dem, ikke en boks like ved. Da skal dra heller ikke
+      // flytte boksen. Shift + dra derfra velger fortsatt med rektangel.
+      if (!e.shiftKey && !e.ctrlKey && !e.metaKey && !itemOf(e) && (t.closest('g[data-trade], g[data-legend]') || inHeader(e) || inCal(e))) return;
       // Samme treff som et klikk, så en milepæl foran en Multi Lane-boks dras, ikke boksen bak
       const hid = boxAt(e);
       const it = hid ? layoutNow.items.find((i) => i.id === hid) : undefined;
@@ -3243,7 +3204,7 @@ export function createEditor(host: EditorHost, sheet: HTMLElement, panel: HTMLEl
       selectedLane = null;
       selectedHeader = false;
       selectedLaneGroup = null;
-    clearImage();
+      clearImage();
       group = [];
     }
     buildPanel();
@@ -3362,6 +3323,9 @@ export function createEditor(host: EditorHost, sheet: HTMLElement, panel: HTMLEl
         const step = (e.shiftKey ? 1 : 0.25) * (e.key === 'ArrowUp' ? -1 : 1);
         const at = Math.max(0, Math.round((lines(it.y - ln.top, L.unit) + step) * 4) / 4);
         const id = selected;
+        // Øverst i lanen allerede: ikke noe tomt angresteg
+        const cur = findBox(host.getPlan()!, id);
+        if (cur && (L.compact ? cur.compactTop : cur.top) === at) return;
         commit((pl) => {
           const b = findBox(pl, id);
           if (!b) return;
@@ -3424,9 +3388,7 @@ export function createEditor(host: EditorHost, sheet: HTMLElement, panel: HTMLEl
       svgNow = svg;
       layoutNow = layout;
       images.afterDraw(svg, layout);
-      if (selected && !layout.items.some((i) => i.id === selected)) {
-        // Boksen tegnes ikke lenger (f.eks. skjult), men kan fortsatt redigeres i panelet
-      }
+      // En valgt boks som ikke tegnes lenger (f.eks. skjult), kan fortsatt redigeres i panelet
       overlay();
     },
     reset() {
@@ -3449,7 +3411,7 @@ export function createEditor(host: EditorHost, sheet: HTMLElement, panel: HTMLEl
       selectedLane = null;
       selectedHeader = false;
       selectedLaneGroup = null;
-    clearImage();
+      clearImage();
       group = [];
       buildPanel();
       syncTools();
@@ -3487,7 +3449,7 @@ export function createEditor(host: EditorHost, sheet: HTMLElement, panel: HTMLEl
       selectedLane = null;
       selectedHeader = false;
       selectedLaneGroup = null;
-    clearImage();
+      clearImage();
       group = [];
       typingSession = false;
       host.redraw();

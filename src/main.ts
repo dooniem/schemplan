@@ -1067,12 +1067,11 @@ $<HTMLInputElement>('#logo-input').addEventListener('change', async (e) => {
   const file = input.files?.[0];
   input.value = '';
   if (!file || !plan) return;
+  const url = URL.createObjectURL(file);
   try {
-    const url = URL.createObjectURL(file);
     const img = new Image();
     img.src = url;
     await img.decode();
-    URL.revokeObjectURL(url);
     const w0 = img.naturalWidth || 300;
     const h0 = img.naturalHeight || 100;
     const k = Math.min(1, LOGO_MAX_PX / h0, (LOGO_MAX_PX * 4) / w0);
@@ -1086,6 +1085,8 @@ $<HTMLInputElement>('#logo-input').addEventListener('change', async (e) => {
   } catch {
     saveStatus.textContent = `Kunne ikke lese bildet ${file.name}. Bruk PNG, JPEG eller SVG.`;
     saveStatus.className = 'error small';
+  } finally {
+    URL.revokeObjectURL(url);
   }
 });
 $<HTMLButtonElement>('#logo-remove').addEventListener('click', () => {
