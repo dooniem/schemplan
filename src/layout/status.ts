@@ -6,6 +6,7 @@
 
 import type { HexColor, IsoDate, PlanFile, ProgressFront, StatusLine } from '../format/types';
 import { addDays, parseIso, toIso, weekday } from './dates';
+import { calendarSizeOk } from './calendartext';
 
 /** Mørkere rød enn den kritiske linjen (#E00000), så de to skiller seg fra hverandre. */
 export const STATUS_RED: HexColor = '#A8003A';
@@ -79,5 +80,6 @@ export function readStatusLine(v: unknown): StatusLine | null {
     if (typeof f !== 'object' || f === null || typeof f.on !== 'boolean' || typeof f.late !== 'boolean' || typeof f.deviation !== 'boolean' || !['plan', 'baseline'].includes(f.against as string)) return null;
     front = { on: f.on, against: f.against as ProgressFront['against'], late: f.late, deviation: f.deviation };
   }
-  return { on: o.on, source: o.source as StatusLine['source'], ...(o.date !== undefined ? { date: o.date as string } : {}), width: o.width, color: o.color as string, label: o.label, ...(front ? { front } : {}) };
+  if (o.labelSize !== undefined && !calendarSizeOk(o.labelSize)) return null;
+  return { on: o.on, source: o.source as StatusLine['source'], ...(o.date !== undefined ? { date: o.date as string } : {}), width: o.width, color: o.color as string, label: o.label, ...(o.labelSize !== undefined ? { labelSize: o.labelSize as number } : {}), ...(front ? { front } : {}) };
 }

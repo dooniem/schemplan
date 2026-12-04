@@ -7,7 +7,7 @@ import { applyLookahead, LOOKAHEAD_DEFAULT } from './lookahead';
 import { computeLayout } from './layout';
 import { buildTimeAxis } from './calendar';
 import { parseIso, toIso } from './dates';
-import { approxMeasure } from './text';
+import { approxMeasure, PT_TO_MM } from './text';
 
 const on = (r = {}) => ({ ...STATUS_DEFAULT, on: true, ...r });
 const O = { orientation: 'landscape' as const, heightMode: 'compact' as const, textSizePt: 9, fitToSheet: true };
@@ -107,5 +107,25 @@ describe('statuslinje: hjelpeteksten', () => {
     const r = on({ source: 'custom', date: '2030-01-01' });
     expect(statusHelp(r, resolveStatus(r, p, '2026-11-12'), p)).toMatch(/linjen vises ikke/);
     expect(statusHelp(on(), resolveStatus(on(), p, '2026-11-12'), p)).not.toMatch(/vises ikke/);
+  });
+});
+
+describe('størrelsen på datoen ved streken', () => {
+  it('følger kalenderen øverst, og kan ha egen størrelse', () => {
+    const p = testplan();
+    const m = resolveStatus(on(), p, '2026-11-12')!;
+    const A = computeLayout(p, { ...O, status: { moment: m, style: on() } }, approxMeasure);
+    expect(A.statusLabelPt).toBeCloseTo((A.calendarPt * 0.85) / 0.9);
+    expect(A.status!.tag!.text.size / PT_TO_MM).toBeCloseTo(A.statusLabelPt);
+    // Større kalender gir større dato
+    p.plan.layout.calendarTextSize = 14;
+    const B = computeLayout(p, { ...O, status: { moment: m, style: on() } }, approxMeasure);
+    expect(B.statusLabelPt).toBeCloseTo((14 * 0.85) / 0.9);
+    // Egen størrelse går foran
+    const C = computeLayout(p, { ...O, status: { moment: m, style: on({ labelSize: 16 }) } }, approxMeasure);
+    expect(C.statusLabelPt).toBeCloseTo(16);
+    expect(C.status!.tag!.h).toBeGreaterThan(B.status!.tag!.h);
+    expect(readStatusLine(on({ labelSize: 16 }))?.labelSize).toBe(16);
+    expect(readStatusLine(on({ labelSize: 50 }))).toBeNull();
   });
 });

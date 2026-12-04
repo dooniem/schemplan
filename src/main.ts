@@ -37,6 +37,7 @@ import { MAX_MIN_HOLIDAY_DAYS, minHolidayDays } from './layout/holidays';
 import { applyLookahead, isoWeekMonday, LOOKAHEAD_DEFAULT, resolveWindow, LOOKAHEAD_MAX_WEEKS, todayIso, weekOf, weeksInIsoYear, type LookaheadWindow } from './layout/lookahead';
 import type { Lookahead } from './format/types';
 import { setupHelp } from './help/help';
+import { createStatusLabelSize } from './statuslabelui';
 
 const $ = <T extends Element>(sel: string) => document.querySelector<T>(sel)!;
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, cls?: string) => {
@@ -408,6 +409,7 @@ function draw() {
   const layout = computeLayout(view.plan, view.opts, measure);
   const svg = renderPlan(layout);
   shown = { layout, svg };
+  syncStatusSize();
   viewer.show(svg, layout.width, layout.height);
   editor.afterDraw(svg, layout);
   search.afterDraw(svg);
@@ -699,6 +701,7 @@ for (const [c, name] of STATUS_COLORS) {
   b.addEventListener('click', () => setStatus({ color: c }));
   slColors.append(b);
 }
+const syncStatusSize = createStatusLabelSize({ rule: () => statusRule(), set: (c) => setStatus(c), layout: () => (plan ? (shown?.layout ?? null) : null) });
 function syncStatus() {
   const r = statusRule();
   const on = $<HTMLInputElement>('#sl-on');
