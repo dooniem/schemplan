@@ -264,6 +264,17 @@
               <span><strong>Dato på streken</strong><small>«Status 6.11» øverst i planen</small></span>
               <input type="checkbox" id="sl-label" role="switch" />
             </label>
+            <div class="set-switch-sub" id="sl-size-row" hidden>
+              <span id="lbl-sl-size">Størrelse<small id="sl-size-note"></small></span>
+              <span class="sl-size">
+                <span class="cal-step" role="group" aria-labelledby="lbl-sl-size">
+                  <button type="button" class="cal-nudge" id="sl-size-down" data-undo aria-label="Mindre dato" title="Mindre dato"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+                  <output class="num" id="sl-size" aria-live="polite"></output>
+                  <button type="button" class="cal-nudge" id="sl-size-up" data-undo aria-label="Større dato" title="Større dato"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12 M12 6v12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+                </span>
+                <button type="button" class="button small" id="sl-size-reset" data-undo hidden title="Datoen følger kalenderen igjen">Standard</button>
+              </span>
+            </div>
             <label class="set-switch">
               <span><strong>Fremdriftsfront</strong><small>Streken går ut til der arbeidet er kommet i boksene som pågår</small></span>
               <input type="checkbox" id="pf-on" role="switch" />

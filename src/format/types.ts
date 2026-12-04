@@ -270,6 +270,8 @@ export interface StatusLine {
   color: HexColor;
   /** Vis «Status 6.11» øverst ved streken. */
   label: boolean;
+  /** Egen tekststørrelse på datoen ved streken, i punkter. Uten: følger kalenderen øverst. */
+  labelSize?: number;
   /** Fremdriftsfronten langs statuslinjen. Mangler den, er fronten av. */
   front?: ProgressFront;
 }

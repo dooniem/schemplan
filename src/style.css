@@ -155,6 +155,11 @@ body { margin: 0; background: var(--bg); display: flex; flex-direction: column; 
 .set-switch-sub[hidden] { display: none; }
 .set-switch-sub select { flex: none; min-width: 11em; }
 .set-switch-sub small { display: block; font-size: 12px; }
+/* Størrelsen på datoen ved statuslinjen: − verdi + og Standard når den har egen størrelse */
+.sl-size { display: flex; align-items: center; gap: 8px; }
+.sl-size .cal-step { grid-template-columns: 28px 4.5em 28px; }
+.sl-size output.num { display: flex; justify-content: center; font-variant-numeric: tabular-nums; color: var(--text); }
+.sl-size .button[hidden] { display: none; }
 .set-sub-toggle { cursor: pointer; }
 .set-switch-sub + .set-switch { border-top: 1px solid var(--border); padding-top: 8px; margin-top: 2px; }
 .set-switch input:focus-visible, .set-sub-toggle input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

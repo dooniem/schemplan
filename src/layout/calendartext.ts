@@ -15,6 +15,14 @@ export function calendarStandardPt(planPt: number, chosenPt: number, minPt: numb
   return CALENDAR_RATIO * Math.max(planPt, Math.min(minPt, chosenPt));
 }
 
+/**
+ * Datoen ved statuslinjen står som et flagg over kalenderen og følger kalenderen øverst,
+ * litt mindre, som før (0,85 mot 0,9 av planens tekst). Avvikslappene i fremdriftsfronten
+ * følger kalenderens standard, så de heller ikke krymper under minste tekststørrelse.
+ */
+export const STATUS_LABEL_RATIO = 0.85 / CALENDAR_RATIO;
+export const FRONT_LABEL_RATIO = 0.8 / CALENDAR_RATIO;
+
 /** Størrelsen kalenderen tegnes med: valgt størrelse, ellers standarden. */
 export function calendarPt(chosen: number | undefined, standardPt: number): number {
   return chosen === undefined ? standardPt : calendarSizeOk(chosen) ? chosen : Math.min(CALENDAR_MAX_PT, Math.max(CALENDAR_MIN_PT, chosen));

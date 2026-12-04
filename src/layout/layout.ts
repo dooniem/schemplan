@@ -30,7 +30,7 @@ import { boxTrade, tradeColors } from '../trades';
 import { groupRuns } from '../lanegroup';
 import { milestoneRotation } from './milestone';
 import { holidaySpans, minHolidayDays } from './holidays';
-import { calendarPt, calendarStandardPt } from './calendartext';
+import { calendarPt, calendarStandardPt, FRONT_LABEL_RATIO, STATUS_LABEL_RATIO } from './calendartext';
 import { baselineColor, boxBaseline, type BaselineStyle, BASELINE_KEYS, BASELINE_LEGEND, slipKinds } from './baseline';
 
 export interface LayoutOptions {
@@ -320,6 +320,9 @@ export interface Layout {
   /** Standardstørrelsen på kalenderen, og størrelsen den har nå, i punkter. */
   calendarBasePt: number;
   calendarPt: number;
+  /** Standardstørrelsen på datoen ved statuslinjen, og størrelsen den har nå, i punkter. */
+  statusLabelBasePt: number;
+  statusLabelPt: number;
   calendarBottomPt: number;
   /** Nedre kant av toppfeltet med overskrift, logo og tekst til høyre, i mm. */
   headerBottom: number;
@@ -1000,7 +1003,10 @@ function layoutAt(file: PlanFile, opts: LayoutOptions, measure: Measure, scale: 
     const d = parseIso(st.moment.day);
     return d >= axis.start && d < axis.end;
   })();
-  const statusH = statusIn ? base * 0.85 * 1.35 + 0.6 : 0;
+  // Datoen ved streken følger kalenderen øverst, eller har egen størrelse i punkter
+  const statusStdPt = (calTop.size / PT_TO_MM) * STATUS_LABEL_RATIO;
+  const statusSize = calendarPt(opts.status?.style.labelSize, statusStdPt) * PT_TO_MM;
+  const statusH = statusIn ? statusSize * 1.35 + 0.6 : 0;
   const fixedBottom = (bottomCal ? calBot.h : 0) + ovH + legendH + BOTTOM_MARGIN;
   const natTop = TOP_MARGIN + headerH + statusH + calH;
   const natBottom = H - fixedBottom;
@@ -1375,6 +1381,8 @@ function layoutAt(file: PlanFile, opts: LayoutOptions, measure: Measure, scale: 
     legendBasePt: legendBase / PT_TO_MM,
     calendarBasePt: calStdPt,
     calendarPt: calTop.size / PT_TO_MM,
+    statusLabelBasePt: statusStdPt,
+    statusLabelPt: statusSize / PT_TO_MM,
     calendarBottomPt: calBot.size / PT_TO_MM,
     headerBottom: TOP_MARGIN + headerH,
     subtitle,
@@ -1413,7 +1421,7 @@ function layoutAt(file: PlanFile, opts: LayoutOptions, measure: Measure, scale: 
     unit: lh,
     overview,
     upcoming: overview ? null : upcoming,
-    status: statusMark(file, items, opts.status, axis, plotTop - calH, plotTop, plotBottom, base, measure),
+    status: statusMark(file, items, opts.status, axis, plotTop - calH, plotTop, plotBottom, statusSize, calStdPt * FRONT_LABEL_RATIO * PT_TO_MM, measure),
     customMark: file.plan.layout.customMark?.image ?? null,
     dateAt(x: number) {
       let best = axis.start;
@@ -2161,7 +2169,8 @@ function statusMark(
   calTop: number,
   y0: number,
   y1: number,
-  base: number,
+  labelSize: number,
+  frontSize: number,
   measure: Measure,
 ): StatusMark | null {
   if (!st) return null;
@@ -2171,7 +2180,7 @@ function statusMark(
   const x = m.endOfDay ? axis.xEnd(d) : axis.xStart(d);
   let tag: StatusMark['tag'] = null;
   if (style.label) {
-    const size = base * 0.85;
+    const size = labelSize;
     const label = statusLabel(m);
     const w = measure(label, size, true) + 1.2;
     const h = size * 1.35;
@@ -2187,7 +2196,7 @@ function statusMark(
   if (style.front?.on) {
     const pts = frontPoints(file, m, { late: style.front.late, against: style.front.against });
     const path = frontPath(pts, items, axis, x, y0, y1);
-    const size = base * 0.8;
+    const size = frontSize;
     // Avviket i en lapp i linjens farge ytterst ved punktet, innenfor planen
     const labels: NonNullable<StatusMark['front']>['labels'] = style.front.deviation
       ? path.labels.map((l) => {
