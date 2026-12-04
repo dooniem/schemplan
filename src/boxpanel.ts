@@ -27,7 +27,7 @@ import { boxTrade, currentFill, isAppTrade, NO_TRADE, projectFill, setBoxTrade, 
 import type { IconName } from './ctxmenu';
 import type { ImageEdit } from './imageedit';
 import type { createCriticalUi } from './criticalui';
-import type { Back, EditorHost, Trial } from './editor';
+import type { Back, EditorHost, SizeStepperOpts, Trial } from './editor';
 
 export const PLACE_HINT = 'Dra boksen opp eller ned for å gi den fast plass, og dra i den blå streken nederst for å endre høyden. Kantene snapper til andre bokser; hold Alt for å dra fritt. Hold Ctrl mens du drar for å skyve boksene under ned.';
 
@@ -52,7 +52,7 @@ export interface BoxPanelHost {
   swatches: (current: string | null, list: Swatch[], t: Trial | ((fill: string) => void)) => HTMLElement;
   colorRow: (value: string, t: Trial, back?: Back | Back[]) => DocumentFragment;
   lockedRow: (text: string, button: string, title: string, onClick: () => void) => HTMLElement;
-  sizeStepper: (scaleNow: number | undefined, planPt: number, set: (s: number | undefined) => void, o?: { max?: number }) => HTMLElement[];
+  sizeStepper: (scaleNow: number | undefined, planPt: number, set: (s: number | undefined) => void, o?: SizeStepperOpts) => HTMLElement[];
   snapshot: () => void;
   syncTools: () => void;
   textField: (id: string, label: string, value: string, rows: string, onInput: (v: string) => void, breaks?: boolean, marksOf?: () => ReturnType<typeof fieldMarks>) => HTMLElement;
