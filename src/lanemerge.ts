@@ -70,6 +70,8 @@ export function mergeLanes(plan: PlanFile, fromId: string, toId: string, offset 
 }
 
 /** Lanes fra Project som er slått sammen til `id`, og som kan skilles ut igjen. */
+/** Forklaring til «Skill ut igjen». */
+export const SPLIT_HINT = 'Lanen vises igjen der den sto, og boksene fra Project som kom derfra, flyttes tilbake.';
 export const mergedInto = (plan: PlanFile, id: string) => plan.lanes.filter((l) => l.mergedInto === id);
 
 /**
