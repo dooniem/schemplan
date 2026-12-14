@@ -5,6 +5,7 @@ import { plainText } from './format/text';
 import { carryTextStyles } from './format/textcolor';
 import { applyFollows } from './links';
 import { followMerged } from './lanemerge';
+import { applyDateSource } from './milestonedate';
 
 export interface MergeReport {
   /** Bokser fra Project som fant igjen redigeringene sine. */
@@ -35,7 +36,7 @@ export interface MergeReport {
 }
 
 /** Felt som bare settes i appen og følger boksen. */
-const APP_FIELDS = ['fill', 'textColor', 'callout', 'calloutSide', 'height', 'top', 'hidden', 'header', 'spanTo', 'spanEnd', 'compactTop', 'compactSpanEnd', 'textMiddle', 'textAlign', 'textAt', 'textPos', 'textLane', 'bold', 'front', 'transparency', 'hatch', 'milestoneStyle', 'critical', 'loud', 'night', 'custom', 'textScale', 'calloutWidthCm', 'showDates', 'comment'] as const;
+const APP_FIELDS = ['fill', 'textColor', 'callout', 'calloutSide', 'height', 'top', 'hidden', 'header', 'spanTo', 'spanEnd', 'compactTop', 'compactSpanEnd', 'textMiddle', 'textAlign', 'textAt', 'textPos', 'textLane', 'bold', 'front', 'transparency', 'hatch', 'milestoneStyle', 'dateSource', 'critical', 'loud', 'night', 'custom', 'textScale', 'calloutWidthCm', 'showDates', 'comment'] as const;
 /** Valg fra appen som ligger i plan.layout. */
 const APP_LAYOUT = ['orientation', 'heightMode', 'textSize', 'paper', 'style', 'fitToSheet', 'minTextSize', 'titleSize', 'title', 'headerRight', 'showLegend', 'showBottomCalendar', 'minHolidayDays', 'calendarMode', 'calendarRange', 'logo', 'tradeColors', 'innerEdge', 'appTrades', 'criticalLine', 'criticalLine2', 'criticalLine3', 'lookahead', 'statusLine', 'laneTitleScale', 'laneTitleWidth', 'legendItems', 'headerRightScale', 'legendScale', 'calendarTextSize', 'calendarBottomTextSize', 'markScale', 'customMark', 'editedAt', 'logoScale', 'calloutMaxWidthCm', 'images', 'planArea', 'showChanges', 'todayLine', 'revision', 'showProgress', 'progressStyle', 'showBaseline', 'baselineStyle', 'laneGroups', 'showDates', 'dateFormat'] as const;
 
@@ -81,12 +82,14 @@ export function mergePlans(work: PlanFile, fresh: PlanFile): { plan: PlanFile; r
         changes[fb.id] = { kind: 'new' };
         continue;
       }
-      if (ob.resolved && fb.resolved && (ob.resolved.start !== fb.resolved.start || ob.resolved.finish !== fb.resolved.finish))
-        changes[fb.id] = { kind: 'moved', start: ob.resolved.start, finish: ob.resolved.finish };
       used.add(ob);
       newOf.set(ob.id, fb);
       report.kept++;
       for (const f of APP_FIELDS) if (ob[f] !== undefined) (fb as unknown as Record<string, unknown>)[f] = structuredClone(ob[f]);
+      // Planlagt dato eller frist valgt i appen: datoen regnes fra de ferske datoene i Project, også en ny frist
+      applyDateSource(plan, fb);
+      if (ob.resolved && fb.resolved && (ob.resolved.start !== fb.resolved.start || ob.resolved.finish !== fb.resolved.finish))
+        changes[fb.id] = { kind: 'moved', start: ob.resolved.start, finish: ob.resolved.finish };
       // Fag valgt i appen gjelder så lenge Project ikke har endret faget selv
       if (ob.trade !== undefined) {
         if (fb.resolved && ob.resolved && fb.resolved.trade !== ob.resolved.trade) {

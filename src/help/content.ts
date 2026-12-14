@@ -247,6 +247,12 @@ export const TOPICS: HelpTopic[] = [
     words: 'dato start slutt format vis', see: ['boksmeny', 'innstillinger'],
   },
   {
+    id: 'frist', group: 'Bokser', title: 'Planlagt dato eller frist på milepæler',
+    text: `Velg en milepæl og velg ${ui('Planlagt')} eller ${ui('Frist')} under Dato i panelet. Frist er datoen i Deadline-feltet i Project. Har milepælen ingen frist der, brukes planlagt dato, men valget huskes. ${ui('Som Project')} gir milepælen valget den har i Project igjen.`,
+    when: `Ved ${ui('Update Existing file')} hentes datoene på nytt fra Project. Står milepælen på Frist i appen, får den den nye fristen, også når Project selv står på planlagt dato.`,
+    words: 'frist deadline planlagt scheduled milepæl dato', see: ['datoer', 'oppdater'],
+  },
+  {
     id: 'kommentar', group: 'Bokser', title: 'Kommentarer med tekst og bilder',
     text: `Velg en boks eller milepæl og åpne ${ui('Kommentar')} i panelet. Skriv en kommentar, og legg til bilder med ${ui('Legg til bilde')}, ved å lime inn i tekstfeltet eller dra dem inn. Kommentaren vises når musen holdes over boksen, og en liten rød trekant i hjørnet viser hvilke bokser som har kommentar. Klikk boksen for å se hele kommentaren; nettadresser kan da klikkes og åpnes i en ny fane, og bildene vises store når musen holdes over dem. Med ${ui('Legg til gjøremål')} blir en linje til et gjøremål som kan krysses av i kortet, også i et møte uten å gå inn i redigering.`,
     when: `Nyttig i møter: mer detaljer i planen uten at arket blir fullt. Kommentarer kommer aldri med på arket, i utskrift eller i PDF for deling, men lagres i arbeidsfilen og følger boksen ved oppdatering fra Project. Bildene gjøres mindre, så arbeidsfilen ikke blir unødig stor.`,

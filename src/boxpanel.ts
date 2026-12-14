@@ -15,6 +15,7 @@ import { setPos } from './layout/textalign';
 import { placementRows } from './textplaceui';
 import { allFront, FRONT_HINT, setFront } from './frontui';
 import { datesRows } from './boxdatesui';
+import { dateSourceSection } from './milestonedateui';
 import { setBoxDates } from './layout/boxdates';
 import type { Fold } from './panelfold';
 import { calloutFold, formFold, lineFold, placeFold } from './panelsummary';
@@ -444,6 +445,7 @@ export function createBoxPanel(h: BoxPanelHost) {
         sd.append(acts);
       } else sd.append(el('p', { class: 'hint' }, 'Velg Start eller Slutt, og klikk så boksen den skal følge.'));
     } else if (r) {
+      if (ms) dateSourceSection({ el, section, segmented, lockedRow, commit }, plan, b);
       // Egne bokser som følger denne boksen
       const fs = followersOf(plan, b.id);
       if (fs.length) {
