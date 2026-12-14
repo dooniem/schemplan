@@ -365,6 +365,7 @@ export function validatePlan(input: string | unknown): ValidationResult {
             err(`${bp}.follows`, 'må ha boks-id, start eller finish og en dato');
         }
         if (b.trade !== undefined && !(typeof b.trade === 'string' && b.trade.trim())) err(`${bp}.trade`, 'må være et fagnavn');
+        if (b.dateSource !== undefined) needEnum(b, 'dateSource', bp, ['deadline', 'scheduled']);
         if (b.milestoneStyle !== undefined) {
           const m = b.milestoneStyle;
           const mp = `${bp}.milestoneStyle`;

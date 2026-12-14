@@ -445,6 +445,11 @@ export interface Box {
   front?: boolean;
   /** Skravering over fyllet, valgt i appen (valgfritt). Teksten får et felt uten streker rundt seg. */
   hatch?: BoxHatch;
+  /**
+   * Milepæl: planlagt dato eller frist, valgt i appen (valgfritt). Går foran `milestone.dateSource` fra Project.
+   * `resolved` har datoen valget gir. Mangler fristen i Project, brukes planlagt dato.
+   */
+  dateSource?: 'deadline' | 'scheduled';
   /** Milepælens utseende valgt i appen (valgfritt). Går foran `milestone` fra Project, felt for felt. */
   milestoneStyle?: Partial<Pick<MilestoneStyle, 'symbol' | 'color' | 'verticalLine' | 'showDate'>> & {
     /** Rotert milepælstekst. Uten valg gjelder `rotation`, eller −90 når `milestone.rotateText` er satt. */
