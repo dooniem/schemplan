@@ -1843,8 +1843,10 @@ function milestonePiece(
   base *= clampScale(box.textScale, MAX_BOX_TEXT_SCALE);
   lh = base * LINE_HEIGHT;
   const flag = style.symbol === 'flag';
+  // Teksten brytes ved callout-bredden: milepælens egen, ellers planens
+  const maxW = box.calloutWidthCm ? Math.max(10, box.calloutWidthCm * 10) : calloutMax;
   // Excel: datoen i vanlig skrift, teksten fet for rutermilepæler
-  const textLines = wrapLines(rawLines, calloutMax, base, measure, !flag);
+  const textLines = wrapLines(rawLines, maxW, base, measure, !flag);
   const lines = [...(style.showDate ? [formatShort(finishIso)] : []), ...textLines];
   const boldLines = [...(style.showDate ? [false] : []), ...textLines.map(() => !flag)];
   const textW = Math.max(widest(lines.filter((_, i) => !boldLines[i]), base, measure), widest(lines.filter((_, i) => boldLines[i]), base, measure, true));

@@ -392,6 +392,23 @@ describe('brukerens callout-valg', () => {
     expect(narrow.callout.text.lines.length).toBeGreaterThan(std.callout.text.lines.length);
     expect(wide.callout.text.lines.length).toBeLessThanOrEqual(std.callout.text.lines.length);
   });
+  it('milepæl: egen callout-bredde bestemmer hvor teksten brytes', () => {
+    const text = 'Ferdig montert og overlevert til drift med full dokumentasjon';
+    const ms = (patch: object) => {
+      const p = example();
+      const lane = p.lanes[0];
+      lane.boxes = [{ ...lane.boxes[0], text, resolved: { start: '2026-03-04', finish: '2026-03-04', isMilestone: true, trade: '(none)' }, milestone: null, ...patch }];
+      const it = computeLayout(p, { orientation: 'landscape', heightMode: 'compact', textSizePt: 9, fitToSheet: false }, approxMeasure).items.find((i) => i.kind === 'milestone')!;
+      if (it.kind !== 'milestone') throw new Error('mangler milepæl');
+      return it;
+    };
+    const std = ms({});
+    const narrow = ms({ calloutWidthCm: 1.5 });
+    const wide = ms({ calloutWidthCm: 12 });
+    expect(narrow.label.lines.length).toBeGreaterThan(std.label.lines.length);
+    expect(narrow.labelBox.w).toBeLessThanOrEqual(15 + 1.5);
+    expect(wide.label.lines.length).toBeLessThan(std.label.lines.length);
+  });
   it('callout på venstre side når brukeren velger det', () => {
     const it = withBox({ calloutSide: 'left' });
     expect(it.kind === 'box' && it.callout && it.callout.box.x < it.x0).toBe(true);
