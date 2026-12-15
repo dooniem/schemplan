@@ -239,7 +239,7 @@ export function createBoxPanel(h: BoxPanelHost) {
     const plain = boxes.filter((x) => !x.resolved?.isMilestone);
     const ms = boxes.length - plain.length;
     panelHead(`${boxes.length} valgt`, ms ? `${plain.length} bokser og ${ms} milepæler` : 'Endringene gjelder alle');
-    if (ms) panel.append(el('p', { class: 'panel-note' }, 'Farger og callout gjelder bare boksene.'));
+    if (ms) panel.append(el('p', { class: 'panel-note' }, plain.length ? 'Farger og callout gjelder bare boksene, men callout-bredden også milepælene.' : 'Callout-bredden gjelder teksten ved milepælene.'));
     const all = (fn: (x: Box) => void, onlyBoxes = true) =>
       commit((pl) => group.forEach((id) => {
         const x = findBox(pl, id);
@@ -291,8 +291,8 @@ export function createBoxPanel(h: BoxPanelHost) {
 
     if (plain.length) hatchSection(hatchKit, plain, `group:${group.join(',')}`, same((x) => currentFill(plan, x)), all);
 
-    const so = section('Callout', calloutFold(plain));
-    so.append(
+    const so = section('Callout', calloutFold(plain.length ? plain : boxes));
+    if (plain.length) so.append(
       segmented('Vis', same((x) => x.callout ?? 'auto') ?? '', [['auto', 'Auto'], ['on', 'På'], ['off', 'Av']], (v) =>
         all((x) => {
           if (v === 'auto') delete x.callout;
@@ -303,11 +303,14 @@ export function createBoxPanel(h: BoxPanelHost) {
           if (v === 'auto') delete x.calloutSide;
           else x.calloutSide = v as 'left' | 'right';
         })),
-      ...calloutWidthRows(plain, plan.plan.layout.calloutMaxWidthCm, (cm) =>
+    );
+    // Bredden gjelder også milepælene, der den bestemmer hvor teksten ved symbolet brytes
+    so.append(
+      ...calloutWidthRows(boxes, plan.plan.layout.calloutMaxWidthCm, (cm) =>
         all((x) => {
           if (cm === undefined) delete x.calloutWidthCm;
           else x.calloutWidthCm = cm;
-        })),
+        }, false)),
     );
 
     if (plain.length) marksSection(markKit, plan, plain, (k, v) => commit((pl) => setMarks(pl, plain.map((x) => x.id), k, v)), setMarkScale, customActions(plain.map((x) => x.id)));
@@ -540,6 +543,16 @@ export function createBoxPanel(h: BoxPanelHost) {
             : switchRow('Ruteren under teksten', !!b.milestoneStyle?.diamondBelow, (v) => setMs('diamondBelow', v), 'Teksten står over ruteren i stedet for under'),
         );
       if (b.milestoneStyle) su.append(btn('Bruk utseendet fra Project', null, () => change((x) => delete x.milestoneStyle), undefined, 'linkish'));
+
+      // Teksten ved milepælen er callouten. Bredden bestemmer hvor den brytes.
+      section('Callout', calloutFold([b])).append(
+        ...calloutWidthRows([b], plan.plan.layout.calloutMaxWidthCm, (cm) =>
+          change((x) => {
+            if (cm === undefined) delete x.calloutWidthCm;
+            else x.calloutWidthCm = cm;
+          }),
+        ),
+      );
     } else {
       // Fag: valgt i appen går foran faget fra Project
       const trade = boxTrade(b) ?? NO_TRADE;

@@ -12,6 +12,11 @@ const same = <T>(boxes: readonly Box[], get: (b: Box) => T): T | null =>
 /** Callout: Auto, På eller Av, med side og bredde når de er valgt. */
 export function calloutFold(boxes: readonly Box[]): Fold {
   const changed = boxes.some((b) => b.callout !== undefined || b.calloutSide !== undefined || b.calloutWidthCm !== undefined);
+  // Milepæler har bare bredden: teksten ved symbolet er alltid med
+  if (boxes.every((b) => b.resolved?.isMilestone)) {
+    const w = same(boxes, (b) => b.calloutWidthCm);
+    return { summary: w === null ? 'Ulike' : w === undefined ? 'Som planen' : fmtCm(w), changed };
+  }
   if (boxes.length === 1 && boxes[0].rotation !== 0) return { summary: 'Ingen, teksten er rotert', changed };
   const vis = same(boxes, (b) => b.callout ?? 'auto');
   const side = same(boxes, (b) => b.calloutSide ?? 'auto');
