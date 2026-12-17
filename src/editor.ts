@@ -92,6 +92,10 @@ export interface EditorHost {
   setSettings(s: unknown): void;
   /** Lagrer en PDF for deling med bare boksene i `keep` (filteret for kritisk linje). */
   saveCriticalPdf(keep: Set<string>, btn: HTMLButtonElement): void;
+  /** Lanene i visningen som vises, eller null når hele planen vises. */
+  viewLanes?(p: PlanFile): Set<string> | null;
+  /** En ny lane er laget. Med en visning aktiv blir den med i visningen. */
+  laneAdded?(p: PlanFile, id: string): void;
 }
 
 export interface Editor {
@@ -353,9 +357,14 @@ export function createEditor(host: EditorHost, sheet: HTMLElement, panel: HTMLEl
     });
   };
 
+  /** Lanene som står på arket: de som vises, og bare dem i visningen når en visning vises. */
+  const onSheet = (pl: PlanFile) => {
+    const inView = host.viewLanes?.(pl) ?? null;
+    return pl.lanes.filter((l) => l.shown && !l.hidden && (!inView || inView.has(l.id)));
+  };
   /** Synlige lanes fra boksens egen og nedover. */
   const lanesFrom = (pl: PlanFile, id: string) => {
-    const vis = pl.lanes.filter((l) => l.shown && !l.hidden);
+    const vis = onSheet(pl);
     const at = vis.findIndex((l) => l.boxes.some((x) => x.id === id));
     return at < 0 ? [] : vis.slice(at);
   };
@@ -384,6 +393,7 @@ export function createEditor(host: EditorHost, sheet: HTMLElement, panel: HTMLEl
     let made: Lane | null = null;
     commit((pl) => {
       made = newLane(pl, afterId);
+      host.laneAdded?.(pl, made.id);
       settleLaneGroups(pl, made.id);
     });
     if (made) {
@@ -395,8 +405,8 @@ export function createEditor(host: EditorHost, sheet: HTMLElement, panel: HTMLEl
   };
   const removeLaneById = (id: string) => {
     const plan = host.getPlan();
-    // Siste synlige lane kan ikke skjules
-    if (!plan || plan.lanes.filter((l) => l.shown && !l.hidden).length <= 1) return;
+    // Siste synlige lane kan ikke skjules, heller ikke den siste i en visning
+    if (!plan || onSheet(plan).length <= 1) return;
     if (selectedLane === id) selectedLane = null;
     commit((pl) => removeLane(pl, id));
     overlay();
@@ -503,7 +513,8 @@ export function createEditor(host: EditorHost, sheet: HTMLElement, panel: HTMLEl
   /** Flytter lanen ett hakk opp eller ned blant lanene som vises. */
   const stepLane = (id: string, dir: -1 | 1) =>
     commit((pl) => {
-      const vis = pl.lanes.filter((l) => l.shown && !l.hidden);
+      // I en visning flyttes lanen forbi neste lane i visningen, så den alltid flytter seg på arket
+      const vis = onSheet(pl);
       const i = vis.findIndex((l) => l.id === id);
       const other = vis[i + dir];
       if (i < 0 || !other) return;
@@ -592,6 +603,10 @@ export function createEditor(host: EditorHost, sheet: HTMLElement, panel: HTMLEl
     textMove?.end();
     to.push({ plan: snapshotOf(plan), settings: host.getSettings() });
     const prev = step.plan;
+    // Visningene er et valg i menyen, ikke en redigering: angre tar dem ikke med seg. Lanes som angres
+    // bort, hoppes over i visningen til de kommer tilbake.
+    if (plan.plan.layout.views) prev.plan.layout.views = structuredClone(plan.plan.layout.views);
+    else delete prev.plan.layout.views;
     host.setPlan(prev);
     host.setSettings(step.settings);
     dirty = true;
