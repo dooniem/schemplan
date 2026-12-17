@@ -37,7 +37,8 @@ export function applyView(file: PlanFile, view: PlanView): PlanFile {
     }
     return false;
   };
-  const images = file.plan.layout.images?.filter((im) => !im.lane || inView(im.lane.id));
+  // Valgte visninger på bildet går foran
+  const images = file.plan.layout.images?.filter((im) => (im.views ? im.views.includes(view.id) : !im.lane || inView(im.lane.id)));
   return {
     ...file,
     plan: { ...file.plan, layout: { ...file.plan.layout, title: name ? `${title} – ${name}` : title, ...(images ? { images } : {}) } },
@@ -73,6 +74,8 @@ export function updateView(plan: PlanFile, id: string, change: Partial<Pick<Plan
 }
 
 export function removeView(plan: PlanFile, id: string): void {
+  // Bildene som var valgt til visningen, glemmer den
+  for (const im of plan.plan.layout.images ?? []) if (im.views) im.views = im.views.filter((x) => x !== id);
   const left = viewsOf(plan).filter((v) => v.id !== id);
   if (left.length) plan.plan.layout.views = left;
   else delete plan.plan.layout.views;

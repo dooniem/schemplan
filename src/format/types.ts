@@ -178,6 +178,11 @@ export interface PlanImage {
    * lanen når den flyttes eller endrer høyde. Kan kombineres med `date`. Vises ikke lanen, brukes y.
    */
   lane?: { id: string; v: number };
+  /**
+   * Visningene bildet er med i (id-er). Uten: automatisk, det vil si alle visninger, men et bilde
+   * festet til en lane bare der lanen er med. Hele planen viser alltid bildet.
+   */
+  views?: string[];
   /** Fritekst: bildet er tegnet fra denne teksten og tegnes på nytt når den endres. */
   note?: PlanNote;
 }

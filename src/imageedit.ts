@@ -16,6 +16,7 @@ import { plainText } from './format/text';
 import { formatLong } from './layout/dates';
 import { laneAtY, laneSpanOf, moveToLane, pinLane, storeLane } from './layout/imagelane';
 import { laneName } from './lanepick';
+import { applyView, viewsOf } from './views';
 import type { Back, Drag, EditorHost, Trial } from './editor';
 
 export type ImageMode = 'none' | 'crop' | 'points';
@@ -907,6 +908,34 @@ export function createImageEdit(ed: ImageEditHost) {
             ? 'Følger lanen når arket byttes eller lanene flyttes. Dra til en annen lane for å feste den der.'
             : 'Dra hvor du vil. Fest til dato og lane for at plassen skal følge planen når den endres.';
       sp.append(el('p', { class: 'hint' }, hint));
+      // Visningene bildet er med i: automatisk etter lanen, eller valgt
+      const views = viewsOf(plan);
+      if (views.length) {
+        const shownIn = (id: string) => !!applyView({ ...plan, plan: { ...plan.plan, layout: { ...plan.plan.layout, images: [{ ...im, views: undefined }] } } }, views.find((v) => v.id === id)!).plan.layout.images?.length;
+        sp.append(
+          segmented('Visninger', im.views ? 'pick' : 'auto', [['auto', 'Automatisk'], ['pick', 'Velg']], (m) =>
+            changeImage(im.id, (x) => {
+              // Velg starter med de visningene bildet vises i nå
+              if (m === 'pick') x.views = views.filter((v) => shownIn(v.id)).map((v) => v.id);
+              else delete x.views;
+            }),
+          ),
+        );
+        if (im.views) {
+          for (const v of views)
+            sp.append(
+              switchRow(plainText(v.name) || 'Visning uten navn', im.views.includes(v.id), (on) =>
+                changeImage(im.id, (x) => {
+                  const cur = new Set(x.views ?? []);
+                  if (on) cur.add(v.id);
+                  else cur.delete(v.id);
+                  x.views = views.map((w) => w.id).filter((id) => cur.has(id));
+                }),
+              ),
+            );
+          sp.append(el('p', { class: 'hint' }, `${what} vises i hele planen og i visningene som er slått på.`));
+        } else sp.append(el('p', { class: 'hint' }, im.lane ? `${what} vises i visningene der lanen er med.` : `${what} vises i alle visningene.`));
+      }
     }
     if (imagesOf(plan).length > 1) {
       const row = el('div', { class: 'row img-actions' });

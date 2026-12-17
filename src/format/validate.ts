@@ -214,6 +214,7 @@ export function validatePlan(input: string | unknown): ValidationResult {
             (i.date === undefined || (isObj(i.date) && isIsoDate((i.date as Obj).day) && fin((i.date as Obj).dx))) &&
             (i.milestone === undefined || (isObj(i.milestone) && typeof (i.milestone as Obj).id === 'string' && fin((i.milestone as Obj).dx) && fin((i.milestone as Obj).dy))) &&
             (i.lane === undefined || (isObj(i.lane) && typeof (i.lane as Obj).id === 'string' && fin((i.lane as Obj).v))) &&
+            (i.views === undefined || (Array.isArray(i.views) && i.views.every((x) => typeof x === 'string'))) &&
             (i.note === undefined || (isObj(i.note) && typeof (i.note as Obj).text === 'string' && fin((i.note as Obj).sizePt) && ((i.note as Obj).sizePt as number) > 0 && arrowOk((i.note as Obj).arrow) && padOk((i.note as Obj).pad)))
           );
         };
