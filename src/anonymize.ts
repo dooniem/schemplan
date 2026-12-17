@@ -131,6 +131,7 @@ export function anonymizePlan(p: PlanFile, deps: AnonDeps): PlanFile {
   }
 
   for (const g of lay.laneGroups ?? []) g.name = text(g.name);
+  for (const v of lay.views ?? []) v.name = text(v.name);
   for (const l of p.lanes) {
     l.name = text(l.name);
     if (l.original) l.original.name = text(l.original.name);

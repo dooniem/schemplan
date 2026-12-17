@@ -132,6 +132,8 @@ export interface PlanSettings {
     planArea?: { top?: [number, number][]; bottom?: [number, number][] };
     /** Grupper av lanes som står etter hverandre: en smal bar med rotert tekst til venstre for lane-navnene. */
     laneGroups?: LaneGroup[];
+    /** Visninger: navngitte utvalg av lanes som kan vises og lagres som egne PDF-er. */
+    views?: PlanView[];
   };
   options: {
     legend: boolean;
@@ -319,6 +321,14 @@ export interface LaneGroup {
   rotateNames?: boolean;
   /** Valgt bredde på baren, i ganger lane-navnenes tekststørrelse. Uten: like bred som teksten. */
   barWidth?: number;
+}
+
+export interface PlanView {
+  id: string;
+  /** Navnet, som også kommer med i overskriften og filnavnet. */
+  name: string;
+  /** Lane-id-ene i visningen. Rekkefølgen på arket følger lanene. */
+  lanes: string[];
 }
 
 export interface Lane {
