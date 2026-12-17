@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { PlanImage } from './format/types';
 import { addView, addViewPerGroup, addViewPerLane, applyView, removeView, stepView, updateView, usableViews, viewFileTag, viewLanes, viewsOf } from './views';
 import { createLaneGroup } from './lanegroup';
 import { mergePlans } from './merge';
@@ -19,6 +20,25 @@ describe('visninger', () => {
     const L = computeLayout(shown, opts, approxMeasure);
     expect(L.lanes.map((l) => l.id)).toEqual(['1', '3']);
     expect(shown.plan.layout.title).toBe(`${p.plan.title} – Område 1`);
+    expect(validatePlan(JSON.stringify(p)).errors).toEqual([]);
+  });
+
+  it('tar bort bilder festet til lanes utenfor visningen, men beholder dem i lanene og de uten feste', () => {
+    const p = testplan();
+    const img = (id: string, lane?: string) => ({ id, data: 'data:image/png;base64,AAAA', px: [10, 10], x: 0.5, y: 0.5, w: 0.1, h: 0.1, rotation: 0, ...(lane ? { lane: { id: lane, v: 0.5 } } : {}) });
+    p.lanes[2].mergedInto = '1';
+    p.plan.layout.images = [img('i1', '1'), img('i2', '2'), img('i3'), img('i4', '3')] as unknown as PlanImage[];
+    const v = addView(p, 'En', ['1']);
+    expect(applyView(p, v).plan.layout.images!.map((i) => i.id)).toEqual(['i1', 'i3', 'i4']);
+    expect(p.plan.layout.images).toHaveLength(4);
+    // Valgte visninger går foran lanefestet
+    const w = addView(p, 'To', ['2']);
+    p.plan.layout.images![0].views = [w.id];
+    p.plan.layout.images![2].views = [];
+    expect(applyView(p, v).plan.layout.images!.map((i) => i.id)).toEqual(['i4']);
+    expect(applyView(p, w).plan.layout.images!.map((i) => i.id)).toEqual(['i1', 'i2']);
+    removeView(p, w.id);
+    expect(p.plan.layout.images![0].views).toEqual([]);
     expect(validatePlan(JSON.stringify(p)).errors).toEqual([]);
   });
 

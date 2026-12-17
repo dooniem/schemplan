@@ -28,9 +28,20 @@ export function applyView(file: PlanFile, view: PlanView): PlanFile {
   if (!keep.size) return file;
   const title = file.plan.layout.title ?? file.plan.title;
   const name = plainText(view.name).trim();
+  // Bilder og fritekst festet til en lane utenfor visningen tas bort. En sammenslått lane regnes som lanen den er slått inn i.
+  const inView = (id: string) => {
+    const seen = new Set<string>();
+    for (let cur: string | undefined = id; cur && !seen.has(cur); cur = file.lanes.find((l) => l.id === cur)?.mergedInto) {
+      if (keep.has(cur)) return true;
+      seen.add(cur);
+    }
+    return false;
+  };
+  // Valgte visninger på bildet går foran
+  const images = file.plan.layout.images?.filter((im) => (im.views ? im.views.includes(view.id) : !im.lane || inView(im.lane.id)));
   return {
     ...file,
-    plan: { ...file.plan, layout: { ...file.plan.layout, title: name ? `${title} – ${name}` : title } },
+    plan: { ...file.plan, layout: { ...file.plan.layout, title: name ? `${title} – ${name}` : title, ...(images ? { images } : {}) } },
     lanes: file.lanes.map((l) => (keep.has(l.id) || l.hidden || !l.shown ? l : { ...l, hidden: true })),
   };
 }
@@ -63,6 +74,8 @@ export function updateView(plan: PlanFile, id: string, change: Partial<Pick<Plan
 }
 
 export function removeView(plan: PlanFile, id: string): void {
+  // Bildene som var valgt til visningen, glemmer den
+  for (const im of plan.plan.layout.images ?? []) if (im.views) im.views = im.views.filter((x) => x !== id);
   const left = viewsOf(plan).filter((v) => v.id !== id);
   if (left.length) plan.plan.layout.views = left;
   else delete plan.plan.layout.views;
