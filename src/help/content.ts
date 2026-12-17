@@ -157,7 +157,7 @@ export const TOPICS: HelpTopic[] = [
   {
     id: 'visninger', group: 'Se planen', title: 'Visninger: bare noen lanes',
     text: `${ui('Visning')} viser bare et utvalg av lanes, for eksempel ett område. Lag visninger for hånd, eller ${ui('Én visning per lane')} og ${ui('Én visning per lanegruppe')} med ett klikk. Pilene ved siden av blar mellom dem. Visningene lagres i arbeidsfilen og blir med når planen oppdateres fra Project. Bilder og fritekst festet til en lane vises der lanen er med; under ${ui('Visninger')} i bildepanelet kan du velge visningene selv.`,
-    when: `Når hvert område skal ha sin egen plan. ${ui('Lagre')} › ${ui('Lagre én PDF per visning')} gir en zip-fil med en PDF for hver, og ${ui('Lagre alle visninger i én PDF')} gir én fil med en side per visning. Selve planen endres ikke; for å redigere velger du ${ui('Hele planen')}.`,
+    when: `Når hvert område skal ha sin egen plan. ${ui('Lagre')} › ${ui('Lagre én PDF per visning')} gir en zip-fil med en PDF for hver, og ${ui('Lagre alle visninger i én PDF')} gir én fil med en side per visning. Du kan redigere i en visning; endringene gjelder hele planen. ${ui('Ny lane')} over eller under en lane i visningen blir med i visningen, og ${ui('Skjul lane')} skjuler lanen i hele planen.`,
     words: 'visning visninger område områder utvalg filter lanes lanegruppe gruppe per lane flere pdf zip sider', see: ['lanemeny', 'delepdf'],
   },
   {

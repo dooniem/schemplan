@@ -712,6 +712,9 @@ a.comment-link:hover { text-decoration-thickness: 2px; }
 /* Under redigering trengs plassen i topplinjen til verktøyene. Zoom virker fortsatt med
    Ctrl + hjul, og prosenten viser hele arket ved klikk. */
 .topbar:has(#edit[aria-pressed='true']) :is(#zoom-out, #zoom-in, #zoom-width) { display: none; }
+/* Visningen kan byttes fra menyen; pilene og et langt navn tar plassen verktøyene trenger */
+.topbar:has(#edit[aria-pressed='true']) #views-step { display: none !important; }
+.topbar:has(#edit[aria-pressed='true']) #lookahead-menu .tb-label { display: none; }
 /* Er vinduet smalere enn det, blir Innstillinger og Hjelp bare ikoner, og søkefeltet kortere */
 @media (max-width: 1599px) {
   .topbar:has(#edit[aria-pressed='true']) :is(#settings, #help-open) .tb-label,
@@ -789,3 +792,11 @@ a.comment-link:hover { text-decoration-thickness: 2px; }
 .tc-palette { display: flex; flex-direction: column; gap: 8px; padding-left: 80px; }
 .tc-palette[hidden] { display: none; }
 @media (prefers-reduced-motion: reduce) { .tc-more .pico { transition: none; } }
+/* Visning og Utkikk blir bare ikoner når plassen er knapp og de ikke er i bruk; navnet vises når de er på */
+@media (max-width: 1599px) {
+  /* Under redigering står visningens navn i statuslinjen; knappen er markert når en visning vises */
+  .topbar:has(#edit[aria-pressed='true']) #views-menu .tb-label { display: none; }
+}
+@media (max-width: 1439px) {
+  .topbar :is(#views-menu, #lookahead-menu):not(.on) .tb-label { display: none; }
+}

@@ -27,7 +27,7 @@ import type { PdfVariant } from './pdf/export';
 import { placePopovers } from './popover';
 import { setupSubmenus } from './submenu';
 import { rangeSummary, setupRangeMenu } from './rangemenu';
-import { applyView, findView, usableViews, viewFileTag } from './views';
+import { applyView, findView, usableViews, viewFileTag, viewLanes } from './views';
 import { setupViewsMenu } from './viewsui';
 import { createDataView } from './data/view';
 import { cell } from './data/rows';
@@ -111,8 +111,18 @@ const editor = createEditor(
     fitText: (p, scope) => {
       const v = viewOf(p);
       const res = fitTextIntoLaneSpace(v.plan, v.opts, measure, scope);
-      // Planen som lagres, beholder kalenderen fra Project
-      return v.plan === p ? res : { ...res, plan: { ...res.plan, plan: { ...res.plan.plan, calendar: p.plan.calendar } } };
+      if (v.plan === p) return res;
+      // Planen som lagres, beholder kalenderen fra Project. I en visning er de andre lanene, overskriften og
+      // bildene bare tatt bort for tegningen; de settes tilbake som de var.
+      const hidden = new Map(p.lanes.map((l) => [l.id, l.hidden]));
+      const lanes = res.plan.lanes.map((l) => {
+        const { hidden: _h, ...rest } = l;
+        return hidden.get(l.id) ? { ...rest, hidden: true } : rest;
+      });
+      const layout = { ...res.plan.plan.layout, title: p.plan.layout.title, images: p.plan.layout.images };
+      if (layout.title === undefined) delete layout.title;
+      if (layout.images === undefined) delete layout.images;
+      return { ...res, plan: { ...res.plan, lanes, plan: { ...res.plan.plan, calendar: p.plan.calendar, layout } } };
     },
     layoutOf: (p) => {
       const v = viewOf(p);
@@ -124,6 +134,16 @@ const editor = createEditor(
       draw();
     },
     getSettings: () => ({ ...opts }),
+    viewLanes: (p) => {
+      const v = findView(p, activeView);
+      return v ? new Set(viewLanes(p, v)) : null;
+    },
+    laneAdded: (p, id) => {
+      // Med i visningen når lanen over eller under den er det (ny lane over eller under en lane på arket)
+      const v = findView(p, activeView);
+      const i = p.lanes.findIndex((l) => l.id === id);
+      if (v && [p.lanes[i - 1], p.lanes[i + 1]].some((l) => l && v.lanes.includes(l.id))) v.lanes.push(id);
+    },
     notify: (message) => {
       saveStatus.textContent = message;
       saveStatus.className = 'error small';
@@ -248,8 +268,6 @@ const viewsMenu = setupViewsMenu({
   active: () => activeView,
   setActive: (id) => {
     activeView = id;
-    // Redigering skjer i hele planen, som med utkikken
-    if (id && editor.active) $<HTMLButtonElement>('#edit').click();
     draw();
   },
   changed: () => draw(),
@@ -294,10 +312,8 @@ function syncLookahead() {
   });
   const edit = $<HTMLButtonElement>('#edit');
   if (plan) {
-    const inView = !!findView(plan, activeView);
-    edit.disabled = !!lookWindow || inView;
+    edit.disabled = !!lookWindow;
     if (lookWindow) edit.title = 'Slå av utkikken for å redigere. Endringer gjøres i hele planen.';
-    else if (inView) edit.title = 'Velg «Hele planen» under Visning for å redigere. Endringer gjøres i hele planen.';
   }
   const on = $<HTMLInputElement>('#la-on');
   on.checked = r.on;
