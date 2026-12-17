@@ -28,9 +28,19 @@ export function applyView(file: PlanFile, view: PlanView): PlanFile {
   if (!keep.size) return file;
   const title = file.plan.layout.title ?? file.plan.title;
   const name = plainText(view.name).trim();
+  // Bilder og fritekst festet til en lane utenfor visningen tas bort. En sammenslått lane regnes som lanen den er slått inn i.
+  const inView = (id: string) => {
+    const seen = new Set<string>();
+    for (let cur: string | undefined = id; cur && !seen.has(cur); cur = file.lanes.find((l) => l.id === cur)?.mergedInto) {
+      if (keep.has(cur)) return true;
+      seen.add(cur);
+    }
+    return false;
+  };
+  const images = file.plan.layout.images?.filter((im) => !im.lane || inView(im.lane.id));
   return {
     ...file,
-    plan: { ...file.plan, layout: { ...file.plan.layout, title: name ? `${title} – ${name}` : title } },
+    plan: { ...file.plan, layout: { ...file.plan.layout, title: name ? `${title} – ${name}` : title, ...(images ? { images } : {}) } },
     lanes: file.lanes.map((l) => (keep.has(l.id) || l.hidden || !l.shown ? l : { ...l, hidden: true })),
   };
 }

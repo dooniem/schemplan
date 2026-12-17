@@ -22,6 +22,16 @@ describe('visninger', () => {
     expect(validatePlan(JSON.stringify(p)).errors).toEqual([]);
   });
 
+  it('tar bort bilder festet til lanes utenfor visningen, men beholder dem i lanene og de uten feste', () => {
+    const p = testplan();
+    const img = (id: string, lane?: string) => ({ id, data: 'data:image/png;base64,', aspect: 1, x: 0.5, y: 0.5, w: 0.1, ...(lane ? { lane: { id: lane, v: 0.5 } } : {}) });
+    p.lanes[2].mergedInto = '1';
+    p.plan.layout.images = [img('i1', '1'), img('i2', '2'), img('i3'), img('i4', '3')] as never;
+    const v = addView(p, 'En', ['1']);
+    expect(applyView(p, v).plan.layout.images!.map((i) => i.id)).toEqual(['i1', 'i3', 'i4']);
+    expect(p.plan.layout.images).toHaveLength(4);
+  });
+
   it('hopper over lanes som er borte eller skjult, og en tom visning tegner hele planen', () => {
     const p = testplan();
     const v = addView(p, 'Tom', ['finnes-ikke']);
