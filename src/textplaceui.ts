@@ -1,8 +1,11 @@
 // Plassering av teksten i boksen i panelet: et rutenett med ni punkter (som ankeret i et bildeprogram),
 // lanen teksten står i for Multi Lane-bokser, og knappen som starter «Flytt teksten fritt».
+// Står teksten i callout, flytter de samme valgene callouten: raden er høyden langs boksen (streken
+// fra boksen følger med), og kolonnen er siden den står på, i midten velger appen siden.
 import type { Box, Lane, TextPos } from './format/types';
 import type { BoxItem } from './layout/layout';
 import { GRID, posOf } from './layout/textalign';
+import { sideCol } from './layout/calloutplace';
 import { plainText } from './format/text';
 import type { IconName } from './ctxmenu';
 
@@ -11,14 +14,16 @@ export interface PlaceKit {
   btn: (text: string, ico: IconName | null, onClick: () => void, title?: string, cls?: string) => HTMLButtonElement;
 }
 
-const CALLOUT_HINT = 'Teksten står i callout, så den kan ikke plasseres i boksen.';
+const CALLOUT_HINT = 'Raden velger hvor høyt callouten og streken fra boksen står, kolonnen siden. I midten velger appen siden.';
 const ROW = ['Øverst', 'Midt', 'Nederst'];
 const COL = ['til venstre', 'i midten', 'til høyre'];
+const CALLOUT_COL = ['til venstre', 'på siden appen velger', 'til høyre'];
 const idx = (v: number) => (v < 0.25 ? 0 : v > 0.75 ? 2 : 1);
 const exact = (v: number) => v === 0 || v === 0.5 || v === 1;
 
 /** Navnet på plasseringen, f.eks. «Nederst til venstre», eller «Egen plassering» mellom punktene. */
-export function placeName(p: TextPos, header = false): string {
+export function placeName(p: TextPos, header = false, callout = false): string {
+  if (callout) return `${exact(p.y) ? ROW[idx(p.y)] : 'Egen høyde'} ${CALLOUT_COL[idx(p.x)]}`;
   if (!exact(p.x) || (!header && !exact(p.y))) return 'Egen plassering';
   if (idx(p.y) === 1 && idx(p.x) === 1) return 'Midt i boksen';
   return `${ROW[idx(p.y)]} ${COL[idx(p.x)]}`;
@@ -30,13 +35,13 @@ export function placementRows(
   it: BoxItem | undefined,
   /** Multi Lane: lanene boksen går gjennom, ovenfra. */
   lanes: readonly Lane[],
-  on: { pos: (p: TextPos) => void; lane: (id: string | null) => void; move: () => void },
+  /** callout: høyden langs boksen (y) og siden (x: 0 venstre, 0,5 velges selv, 1 høyre). */
+  on: { pos: (p: TextPos) => void; callout: (p: TextPos) => void; lane: (id: string | null) => void; move: () => void },
 ): HTMLElement[] {
-  // Står teksten i callout, tegnes valgene likevel, bare grået ut, så panelet beholder høyden
-  // og ikke hopper når Callout slås av eller på.
+  // De samme valgene gjelder callouten når teksten står der, så panelet ikke hopper når Callout slås av eller på
   const inCallout = !!it?.callout;
   const header = !!b.header && b.spanTo === undefined;
-  const now = posOf(b);
+  const now = inCallout ? { x: sideCol(b.calloutSide), y: posOf(b).y } : posOf(b);
   const out: HTMLElement[] = [];
 
   if (b.spanTo !== undefined && lanes.length > 1) {
@@ -50,7 +55,6 @@ export function placementRows(
     };
     opt('', 'Hele boksen');
     for (const l of lanes) opt(l.id, plainText(l.name.replace(/\|/g, ' ')) || 'Uten navn');
-    sel.disabled = inCallout;
     sel.addEventListener('change', () => on.lane(sel.value || null));
     wrap.append(sel);
     out.push(wrap);
@@ -59,23 +63,28 @@ export function placementRows(
   const row = k.el('div', { class: 'prop prop-inline' });
   row.append(k.el('span', { class: 'prop-label', id: 'place-label' }, 'Plassering'));
   const right = k.el('div', { class: 'place-row' });
-  const grid = k.el('div', { class: inCallout ? 'place-grid is-off' : 'place-grid', role: 'group', 'aria-labelledby': 'place-label', 'aria-disabled': String(inCallout) });
+  const grid = k.el('div', { class: inCallout ? 'place-grid is-callout' : 'place-grid', role: 'group', 'aria-labelledby': 'place-label' });
   for (const p of GRID) {
-    const name = placeName(p);
+    const name = placeName(p, false, inCallout);
     const off = header && p.y === 0.5;
     const pressed = exact(now.x) && exact(now.y) && p.x === now.x && p.y === now.y;
-    const bt = k.el('button', { type: 'button', 'aria-pressed': String(pressed), 'aria-label': name, title: inCallout ? CALLOUT_HINT : off ? 'Teksten i en overskriftsboks står øverst eller nederst, så boksene inni ikke ligger over den' : name });
-    bt.disabled = off || inCallout;
+    const bt = k.el('button', { type: 'button', 'aria-pressed': String(pressed), 'aria-label': inCallout ? `Callout ${name.toLowerCase()}` : name, title: off ? 'Teksten i en overskriftsboks står øverst eller nederst, så boksene inni ikke ligger over den' : inCallout ? `Callout ${name.toLowerCase()}` : name });
+    bt.disabled = off;
     bt.append(k.el('i', { 'aria-hidden': 'true' }));
-    bt.addEventListener('click', () => on.pos(p));
+    bt.addEventListener('click', () => (inCallout ? on.callout(p) : on.pos(p)));
     grid.append(bt);
   }
-  right.append(grid, k.el('span', { class: 'place-name' }, placeName(now, header)));
+  right.append(grid, k.el('span', { class: 'place-name' }, placeName(now, header, inCallout)));
   row.append(right);
   out.push(row);
 
-  const move = k.btn('Flytt teksten fritt …', 'textMove', on.move, 'Dra teksten dit du vil ha den i boksen, også mellom punktene. Esc avslutter.', 'linkish');
-  move.disabled = inCallout;
+  const move = k.btn(
+    inCallout ? 'Flytt callouten fritt …' : 'Flytt teksten fritt …',
+    'textMove',
+    on.move,
+    inCallout ? 'Dra callouten opp eller ned langs boksen, eller over på den andre siden. Streken fra boksen følger med. Esc avslutter.' : 'Dra teksten dit du vil ha den i boksen, også mellom punktene. Esc avslutter.',
+    'linkish',
+  );
   out.push(move);
   const why = inCallout
     ? CALLOUT_HINT

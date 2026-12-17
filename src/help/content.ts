@@ -236,9 +236,9 @@ export const TOPICS: HelpTopic[] = [
   },
   {
     id: 'plassering', group: 'Bokser', title: 'Plassering av teksten',
-    text: `Velg en boks og klikk et av de ni punktene ved ${ui('Plassering')} under Tekst i panelet, for eksempel nederst til venstre. Skal teksten stå mellom punktene, velg ${ui('Flytt teksten fritt …')} (i panelet og høyreklikkmenyen) og dra den dit du vil. Nær et av punktene trekkes den dit; hold ${k('Alt')} for å slippe det. ${k('Esc')} avslutter. I en Multi Lane-boks velger du også lanen teksten skal stå i (${ui('I lanen')}), eller drar teksten ned i lanen.`,
+    text: `Velg en boks og klikk et av de ni punktene ved ${ui('Plassering')} under Tekst i panelet, for eksempel nederst til venstre. Skal teksten stå mellom punktene, velg ${ui('Flytt teksten fritt …')} (i panelet og høyreklikkmenyen) og dra den dit du vil. Nær et av punktene trekkes den dit; hold ${k('Alt')} for å slippe det. ${k('Esc')} avslutter. I en Multi Lane-boks velger du også lanen teksten skal stå i (${ui('I lanen')}), eller drar teksten ned i lanen. Står teksten i callout (også i en smal Multi Lane-boks med ${ui('Vis')} På under Callout), flytter de samme valgene callouten: raden er høyden langs boksen, kolonnen siden, og streken fra boksen følger med. ${ui('Flytt callouten fritt …')} drar den opp eller ned, eller over på den andre siden.`,
     when: `Bruk det når teksten havner bak andre bokser, for eksempel slakk som ligger over andre aktiviteter. Plasseringen er en andel av plassen i boksen, så den holder når boksen blir større eller teksten tilpasses. Etter store endringer i planen kan det likevel lønne seg å se over den. Høyden har bare noe å si når boksen er høyere enn teksten. En overskriftsboks har teksten øverst eller nederst, så boksene inni aldri ligger over den.`,
-    words: 'plassering justering venstre høyre midtstilt øverst nederst oppe nede anker ni punkter flytte tekst dra tekst slakk bak gjemt skjult lane multi lane', see: ['fremst', 'overskrift', 'tekst'],
+    words: 'plassering justering venstre høyre midtstilt øverst nederst oppe nede anker ni punkter flytte tekst dra tekst slakk bak gjemt skjult lane multi lane callout smal utspring strek', see: ['fremst', 'overskrift', 'tekst'],
   },
   {
     id: 'hoyde', group: 'Bokser', title: 'Høyde og lik høyde',

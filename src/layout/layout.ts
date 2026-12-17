@@ -20,6 +20,7 @@ import { boxHatch } from './hatch';
 import { boxProgressFill, type ProgressFill } from './progressfill';
 import { drawOrder } from './draworder';
 import { placedRotated, placedText, posOf } from './textalign';
+import { placeCallout } from './calloutplace';
 import { criticalLine, type CriticalLine } from './critical';
 import { CRITICAL_NUMBERS, inLine, styleOf } from '../criticallines';
 import { laneTint, tintStrengthOf, type LaneTint } from './lanetint';
@@ -1228,6 +1229,7 @@ function layoutAt(file: PlanFile, opts: LayoutOptions, measure: Measure, scale: 
     }
     const d = r0 + Math.max(0, r1 - r0 - textH) * posOf(box).y;
     if (it.text) it.text.y += d;
+    if (it.callout) placeCallout(it.callout, it.y, it.minH ?? textH, r0, r1, posOf(box).y);
   };
   lanes.forEach((lane, i) => {
     for (const p of lanePieces[i]) {
@@ -1245,7 +1247,7 @@ function layoutAt(file: PlanFile, opts: LayoutOptions, measure: Measure, scale: 
       const bottom = Math.min(end, laneLayouts[j].y1 - LANE_PAD, edgeBottom);
       const textH = p.item.h;
       p.item.h = Math.max(p.item.h, bottom - p.item.y);
-      if (box && p.item.text) placeSpanText(p.item, box, textH, i, j);
+      if (box && (p.item.text || p.item.callout)) placeSpanText(p.item, box, Math.max(textH, p.item.callout?.box.h ?? 0), i, j);
     }
   });
   // Bakgrunnsbokser først, den største bakerst, og «Tegn fremst» over alt
@@ -1460,14 +1462,8 @@ function grow(it: BoxItem, target: number) {
   const scale = target / it.h;
   it.h = target;
   if (it.text) it.text.y += d;
-  if (it.callout) {
-    const c = it.callout;
-    const dc = Math.max(0, (target - c.box.h) / 2) - c.box.y;
-    c.box.y += dc;
-    c.text.y += dc;
-    // Streken går ut i samme forhold til boksens høyde som før
-    for (let k = 1; k < c.leader.length; k += 2) c.leader[k] *= scale;
-  }
+  // Callouten står etter plasseringen (midt i uten valg), og streken går ut i samme forhold til boksens høyde som før
+  if (it.callout) placeCallout(it.callout, it.y, target / scale, 0, target, it.textAt ?? 0.5, scale);
 }
 
 /** Deler linjene i biter med egen farge eller understreking der teksten har det. Datoene i boksen og ved milepælen får ingen. */
@@ -1558,9 +1554,11 @@ function buildPieces(
 
     // Brukerens valg går foran forslaget. "*" først i teksten (fra Excel) betyr callout.
     const choice = box.callout ?? 'auto';
-    // Overskriftsboks: teksten står alltid øverst i boksen, aldri i callout
-    let useCallout = !box.header && box.spanTo === undefined && (choice === 'on' || (choice === 'auto' && forcedCallout));
-    const neverCallout = choice === 'off' || !!box.header || box.spanTo !== undefined;
+    // Overskriftsboks: teksten står alltid øverst i boksen, aldri i callout.
+    // Multi Lane-boks: callout bare når den er valgt (På), så eldre planer tegnes som før.
+    const span = box.spanTo !== undefined;
+    let useCallout = !box.header && (choice === 'on' || (choice === 'auto' && forcedCallout && !span));
+    const neverCallout = choice === 'off' || !!box.header || (span && choice !== 'on');
     let lines: string[] = [];
     // Høylytt arbeid og nattarbeid: ikonene står på høyre kant, så teksten får litt mindre bredde,
     // og boksen blir aldri lavere enn ikonene. Ikonene står under hverandre, eller på rad når det sparer høyde.
@@ -1638,6 +1636,8 @@ function buildPieces(
       if (rowMk && marksInset(rowMk) + 2 * PAD_X <= w) item.marks = rowMk;
       else if (mk) item.marks = mk;
       item.h = Math.max(blh + 2 * PAD_Y, marksH());
+      // Høyden langs boksen der callouten og streken fra boksen står, som teksten inne i boksen
+      item.textAt = posOf(box).y;
       const make = (side: 'right' | 'left', maxW: number): Variant => {
         const cl = wrapLines(nameLines, maxW, bs, measure);
         const cd = dt ? dateRows(dt, maxW, ds, measure) : [];
@@ -1693,10 +1693,15 @@ function buildPieces(
     if (compact && box.compactTop !== undefined) p.stay = true;
     if (p.item.kind !== 'box') continue;
     if (box.spanTo !== undefined) {
-      // Multi Lane-boks: bare tekstfeltet øverst tar plass i lanen. Høyden settes når lanene er lagt ut.
-      Object.assign(p.item as BoxItem, { header: true, span: true, minH: p.item.h });
-      // Teksten lenger ned: da holdes bare kanten øverst av, og teksten flyttes når høyden er kjent
-      if (posOf(box).y > 0 || box.textLane) p.h = PAD_Y * 2;
+      // Multi Lane-boks: bare tekstfeltet (eller callouten) øverst tar plass i lanen. Høyden settes når lanene er lagt ut.
+      const low = posOf(box).y > 0 || !!box.textLane;
+      for (const v of p.alts ?? [p]) {
+        const it = v.item as BoxItem;
+        Object.assign(it, { header: true, span: true, minH: it.h });
+        // Teksten lenger ned: da holdes bare kanten øverst av, og teksten flyttes når høyden er kjent
+        if (low) Object.assign(v, { h: PAD_Y * 2, fx0: it.x0, fx1: it.x1 });
+      }
+      if (p.alts) Object.assign(p, { item: p.alts[0].item, h: p.alts[0].h, fx0: p.alts[0].fx0, fx1: p.alts[0].fx1 });
       continue;
     }
     if (box.header) {
