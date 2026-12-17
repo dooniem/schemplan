@@ -1407,11 +1407,10 @@ export function createEditor(host: EditorHost, sheet: HTMLElement, panel: HTMLEl
     if (followPick) return pickFollowTarget(boxAt(e));
     if (lanePick?.from) return lanePick.click(laneAt(toMm(e.clientX, e.clientY).y)?.id ?? null);
     if (heightCopy?.from) return heightCopy.click(boxAt(e));
-    // Klikk utenfor boksen avslutter «Flytt teksten»
+    // Klikk utenfor boksen (og callouten) avslutter «Flytt teksten»
     if (textMove?.id) {
-      const it = layoutNow?.items.find((i) => i.id === textMove.id);
       const p = toMm(e.clientX, e.clientY);
-      if (!it || it.kind !== 'box' || p.x < it.x0 || p.x > it.x1 || p.y < it.y || p.y > it.y + it.h) textMove.end();
+      if (!layoutNow || !textMove.hits(layoutNow, p.x, p.y)) textMove.end();
       return;
     }
     if (critical.mode) {

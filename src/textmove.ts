@@ -1,12 +1,14 @@
 // «Flytt teksten fritt»: teksten i en boks dras dit den skal stå, uten at boksen flyttes.
 // Plasseringen lagres som andel av den ledige plassen (Box.textPos), så den holder når boksen
 // endrer størrelse eller teksten tilpasses. Multi Lane-bokser får i tillegg lanen teksten står i.
+// Står teksten i callout, dras callouten opp eller ned langs boksen og over på den andre siden.
 import type { Box, PlanFile, TextPos } from './format/types';
 import type { BoxItem, Layout, LaneLayout } from './layout/layout';
 import type { Drag } from './editor';
 import { findBox } from './editmodel';
 import { plainText } from './format/text';
 import { GRID, posOf, setPos, snap3 } from './layout/textalign';
+import { setCalloutPlace } from './layout/calloutplace';
 
 const NS = 'http://www.w3.org/2000/svg';
 
@@ -76,6 +78,8 @@ export interface TextMove {
   startDrag(x: number, y: number): Drag | null;
   /** De ni punktene, lanene og tekstfeltet der det vil havne. */
   draw(g: SVGGElement, L: Layout): void;
+  /** Er punktet (mm) i boksen eller callouten den har? */
+  hits(L: Layout, x: number, y: number): boolean;
 }
 
 export function createTextMove(o: {
@@ -105,7 +109,18 @@ export function createTextMove(o: {
   const name = (b: Box | null | undefined) => `«${(b && plainText(b.text.replace(/\|/g, ' '))) || 'Boks'}»`;
   const itemOf = (L: Layout) => {
     const it = id ? L.items.find((i) => i.id === id) : undefined;
-    return it?.kind === 'box' && it.text && it.tsize && !it.callout ? it : null;
+    return it?.kind === 'box' && (it.callout || (it.text && it.tsize)) ? it : null;
+  };
+  /** Callouten midt på hver side av boksen, sidelengs. */
+  const sidesOf = (it: BoxItem) => {
+    const cb = it.callout!.box;
+    const right = cb.x >= it.x0;
+    return { left: right ? it.x0 - 2 - cb.w / 2 : cb.x + cb.w / 2, right: right ? cb.x + cb.w / 2 : it.x1 + 2 + cb.w / 2 };
+  };
+  /** Hele boksen, eller lanen musen står i for Multi Lane. */
+  const roomAt = (it: BoxItem, b: Box, L: Layout, cy: number): TextRoom => {
+    const rooms = it.span ? spanRooms(it, L.lanes) : [];
+    return rooms.find((r) => cy >= r.y0 && cy <= r.y1) ?? (rooms.length ? (cy < rooms[0].y0 ? rooms[0] : rooms[rooms.length - 1]) : roomOf(it, b, L.lanes));
   };
 
   const start = (bid: string) => {
@@ -116,7 +131,11 @@ export function createTextMove(o: {
     preview = null;
     // To linjer: hva du gjør, og tastene. Alt lyser når den holdes nede.
     const line = document.createElement('span');
-    line.textContent = `Dra teksten i ${name(b)} dit du vil ha den${b.spanTo !== undefined ? ', også ned i en annen lane' : ''}. Nær et av punktene trekkes den dit.`;
+    const L = o.layout();
+    const inCallout = !!(L && L.items.find((i) => i.id === bid && i.kind === 'box' && i.callout));
+    line.textContent = inCallout
+      ? `Dra callouten til ${name(b)} opp eller ned langs boksen${b.spanTo !== undefined ? ', også ned i en annen lane' : ''}, eller over på den andre siden. Nær et av punktene trekkes den dit.`
+      : `Dra teksten i ${name(b)} dit du vil ha den${b.spanTo !== undefined ? ', også ned i en annen lane' : ''}. Nær et av punktene trekkes den dit.`;
     const keys = document.createElement('span');
     keys.className = 'textmove-keys';
     altKey = document.createElement('kbd');
@@ -141,7 +160,9 @@ export function createTextMove(o: {
     const plan = o.getPlan();
     const b = plan && id ? findBox(plan, id) : null;
     const it = L && itemOf(L);
-    if (!L || !b || !it?.tsize) return null;
+    if (!L || !b || !it) return null;
+    if (it.callout) return calloutDrag(it, b, L, x, y);
+    if (!it.tsize) return null;
     if (x < it.x0 || x > it.x1 || y < it.y || y > it.y + it.h) return null;
     const size = it.tsize;
     const was = posOf(b);
@@ -185,6 +206,51 @@ export function createTextMove(o: {
     };
   };
 
+  /** Callouten dras: høyden langs boksen (eller lanen), og siden etter hvilken halvdel av boksen den er over. */
+  const calloutDrag = (it: BoxItem, b: Box, L: Layout, x: number, y: number): Drag | null => {
+    const cb = it.callout!.box;
+    const inBox = x >= it.x0 && x <= it.x1 && y >= it.y && y <= it.y + it.h;
+    const inCallout = x >= cb.x && x <= cb.x + cb.w && y >= cb.y && y <= cb.y + cb.h;
+    if (!inBox && !inCallout) return null;
+    const size = { w: cb.w, h: cb.h };
+    const was = posOf(b);
+    const c0 = { x: cb.x + cb.w / 2, y: cb.y + cb.h / 2 };
+    const mid = (it.x0 + it.x1) / 2;
+    const target = (dx: number, dy: number) => {
+      const cx = c0.x + dx;
+      const cy = c0.y + dy;
+      const room = roomAt(it, b, L, cy);
+      // Bare høyden flyttes fritt; sidelengs står callouten til venstre eller høyre for boksen
+      const y = posAt({ ...room, x0: 0, x1: 0 }, size, 0, cy, was, o.snap()).y;
+      return { pos: { x: cx < mid ? 0 : 1, y }, room };
+    };
+    return {
+      startY: y,
+      startClient: 0,
+      moved: false,
+      move(dy, dx) {
+        preview = target(dx, dy);
+        o.onChange();
+      },
+      again() {
+        o.onChange();
+      },
+      end() {
+        const p = preview;
+        preview = null;
+        if (!p || !id) return o.onChange();
+        const bid = id;
+        o.commit((pl) => {
+          const x = findBox(pl, bid);
+          if (!x) return;
+          setCalloutPlace(x, p.pos);
+          if (x.spanTo !== undefined && p.room.lane) x.textLane = p.room.lane;
+        });
+        o.onChange();
+      },
+    };
+  };
+
   const node = (g: SVGGElement, tag: string, a: Record<string, string | number>) => {
     const n = document.createElementNS(NS, tag);
     for (const [k, v] of Object.entries(a)) n.setAttribute(k, String(v));
@@ -195,7 +261,9 @@ export function createTextMove(o: {
     const plan = o.getPlan();
     const b = plan && id ? findBox(plan, id) : null;
     const it = itemOf(L);
-    if (!b || !it?.tsize) return;
+    if (!b || !it) return;
+    if (it.callout) return drawCallout(g, b, it, L);
+    if (!it.tsize) return;
     const size = it.tsize;
     const room = preview?.room ?? roomOf(it, b, L.lanes);
     const pos = preview?.pos ?? posOf(b);
@@ -221,6 +289,32 @@ export function createTextMove(o: {
     node(g, 'rect', { x: c.x - w / 2, y: c.y - size.h / 2, width: w, height: size.h, fill: o.accent, 'fill-opacity': preview ? 0.12 : 0.06, stroke: o.accent, 'stroke-width': sw, 'stroke-dasharray': '1.4 0.9', 'pointer-events': 'none' });
   };
 
+  /** Seks punkter (tre høyder på hver side), lanene og callouten der den havner. */
+  const drawCallout = (g: SVGGElement, b: Box, it: BoxItem, L: Layout) => {
+    const cb = it.callout!.box;
+    const size = { w: cb.w, h: cb.h };
+    const room = preview?.room ?? roomOf(it, b, L.lanes);
+    const xs = sidesOf(it);
+    const nowX = preview ? preview.pos.x : cb.x >= it.x0 ? 1 : 0;
+    const y = preview?.pos.y ?? posOf(b).y;
+    const sw = Math.max(0.25, Math.min(0.5, (it.x1 - it.x0) / 40));
+    if (it.span)
+      for (const r of spanRooms(it, L.lanes)) {
+        const on = r.lane === room.lane;
+        node(g, 'rect', { x: r.x0, y: r.y0, width: r.x1 - r.x0, height: r.y1 - r.y0, fill: o.accent, 'fill-opacity': on ? 0.16 : 0.04, stroke: o.accent, 'stroke-width': sw * 0.6, 'stroke-dasharray': '1 0.8', 'pointer-events': 'none' });
+      }
+    const dot = Math.max(0.35, Math.min(0.9, cb.h / 5));
+    for (const p of GRID) {
+      if (p.x === 0.5) continue;
+      const c = centerOf(room, size, p);
+      const on = p.x === nowX && Math.abs(p.y - y) < 1e-3;
+      node(g, 'circle', { cx: p.x ? xs.right : xs.left, cy: c.y, r: on ? dot * 1.4 : dot, fill: o.accent, 'fill-opacity': on ? 1 : 0.45, stroke: '#FFFFFF', 'stroke-width': dot * 0.35, 'pointer-events': 'none' });
+    }
+    const c = centerOf(room, size, { x: 0, y });
+    const cx = nowX ? xs.right : xs.left;
+    node(g, 'rect', { x: cx - size.w / 2, y: c.y - size.h / 2, width: size.w, height: size.h, fill: o.accent, 'fill-opacity': preview ? 0.12 : 0.06, stroke: o.accent, 'stroke-width': sw, 'stroke-dasharray': '1.4 0.9', 'pointer-events': 'none' });
+  };
+
   o.bar.querySelector('#textmove-done')?.addEventListener('click', () => end());
 
   return {
@@ -231,5 +325,11 @@ export function createTextMove(o: {
     end,
     startDrag,
     draw,
+    hits(L, x, y) {
+      const it = L.items.find((i) => i.id === id);
+      if (it?.kind !== 'box') return false;
+      const cb = it.callout?.box;
+      return (x >= it.x0 && x <= it.x1 && y >= it.y && y <= it.y + it.h) || (!!cb && x >= cb.x && x <= cb.x + cb.w && y >= cb.y && y <= cb.y + cb.h);
+    },
   };
 }

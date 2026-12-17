@@ -86,10 +86,14 @@ export function createEditMenus(ed: EditMenusHost) {
       { label: 'Gi andre bokser samme høyde …', icon: 'sameHeight', hint: 'Klikk boksene som skal bli like høye som denne. Får ikke teksten plass, havner den i callout. Esc avslutter.', onSelect: () => startHeightCopy(id) },
     ];
   };
-  /** Kan teksten i boksen flyttes? Ikke milepæler, og ikke når teksten står i callout. */
+  /** Kan teksten i boksen flyttes? Ikke milepæler. Står teksten i callout, flyttes callouten. */
+  const inCallout = (id: string) => {
+    const it = ed.layout()?.items.find((i) => i.id === id);
+    return it?.kind === 'box' && !!it.callout;
+  };
   const canMoveText = (id: string) => {
     const it = ed.layout()?.items.find((i) => i.id === id);
-    return it?.kind === 'box' && !!it.text && !it.callout;
+    return it?.kind === 'box' && (!!it.text || !!it.callout);
   };
   /** Høyreklikk på en egen boks: følg start eller slutt på en annen boks. */
   const followGroup = (plan: PlanFile, b: Box): CtxGroup => {
@@ -302,7 +306,9 @@ export function createEditMenus(ed: EditMenusHost) {
         {
           items: [
             ...sameHeightItems(id),
-            ...(ms || !ed.canMoveText || !canMoveText(id) ? [] : [{ label: 'Flytt teksten fritt …', icon: 'textMove' as const, hint: 'Dra teksten dit du vil ha den i boksen. Nær et av de ni punktene trekkes den dit; hold Alt for å slippe det. Esc avslutter.', onSelect: () => startTextMove(id) }]),
+            ...(ms || !ed.canMoveText || !canMoveText(id) ? [] : [inCallout(id)
+                  ? { label: 'Flytt callouten fritt …', icon: 'textMove' as const, hint: 'Dra callouten opp eller ned langs boksen, eller over på den andre siden. Streken fra boksen følger med; hold Alt for å slippe tiltrekningen. Esc avslutter.', onSelect: () => startTextMove(id) }
+                  : { label: 'Flytt teksten fritt …', icon: 'textMove' as const, hint: 'Dra teksten dit du vil ha den i boksen. Nær et av de ni punktene trekkes den dit; hold Alt for å slippe det. Esc avslutter.', onSelect: () => startTextMove(id) }]),
             ...(ms ? [] : [{ label: 'Standard høyde', icon: 'height' as const, hint: box.height ? 'Så høy som teksten krever.' : 'Boksen har allerede standard høyde.', disabled: !box.height, onSelect: () => commit((pl) => delete findBox(pl, id)!.height) }]),
             { label: 'Løsne', icon: 'pin', hint: !pinned(box) ? 'Boksen er ikke festet. Den festes når du drar den opp eller ned.' : 'Appen velger plassen i lanen igjen.', disabled: !pinned(box), onSelect: () => commit((pl) => unpinBox(findBox(pl, id)!)) },
           ],

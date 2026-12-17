@@ -13,6 +13,7 @@ import { commentSection, type CommentKit } from './commentui';
 import { canBeTransparent } from './layout/transparency';
 import { setPos } from './layout/textalign';
 import { placementRows } from './textplaceui';
+import { setCalloutPlace } from './layout/calloutplace';
 import { allFront, FRONT_HINT, setFront } from './frontui';
 import { datesRows } from './boxdatesui';
 import { dateSourceSection } from './milestonedateui';
@@ -486,6 +487,7 @@ export function createBoxPanel(h: BoxPanelHost) {
       st.append(
         ...placementRows({ el, btn }, b, it?.kind === 'box' ? it : undefined, through, {
           pos: (p) => change((x) => setPos(x, p)),
+          callout: (p) => change((x) => setCalloutPlace(x, p)),
           lane: (id) =>
             change((x) => {
               if (id) x.textLane = id;
@@ -606,7 +608,7 @@ export function createBoxPanel(h: BoxPanelHost) {
           }),
         ),
       );
-      if (b.rotation !== 0) so.append(el('p', { class: 'hint' }, 'Rotert tekst får ikke callout.'));
+      if (b.rotation !== 0) so.append(el('p', { class: 'hint' }, 'Rotert tekst får callout bare når Vis er På. Callouten står vannrett.'));
 
       const sf = section('Form', formFold(b));
       sf.append(
