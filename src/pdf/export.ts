@@ -58,6 +58,17 @@ export async function exportPdf(L: Layout, svg: SVGSVGElement, plan: PlanFile, v
   return doc.save({ useObjectStreams: true });
 }
 
+/** Setter sammen flere PDF-er til én, en side etter en annen i rekkefølgen de kommer. */
+export async function mergePdfs(parts: Uint8Array[], title: string): Promise<Uint8Array> {
+  const doc = await PDFDocument.create({ updateMetadata: false });
+  for (const part of parts) {
+    const src = await PDFDocument.load(part, { updateMetadata: false });
+    for (const page of await doc.copyPages(src, src.getPageIndices())) doc.addPage(page);
+  }
+  doc.setTitle(title, { showInWindowTitleBar: true });
+  return doc.save({ useObjectStreams: true });
+}
+
 /**
  * Eget merke er et bilde i SVG-en (image.mark-img), som drawSvg ikke tegner. Det bygges inn én gang og
  * settes der det står i SVG-en, tilpasset kvadratet og med nedtoningen fra gruppene rundt.

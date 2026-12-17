@@ -27,6 +27,8 @@ import type { PdfVariant } from './pdf/export';
 import { placePopovers } from './popover';
 import { setupSubmenus } from './submenu';
 import { rangeSummary, setupRangeMenu } from './rangemenu';
+import { applyView, findView, usableViews, viewFileTag } from './views';
+import { setupViewsMenu } from './viewsui';
 import { createDataView } from './data/view';
 import { cell } from './data/rows';
 import { boxTrade } from './trades';
@@ -238,12 +240,29 @@ let suggestTimer = 0;
 const pt = (v: number) => v.toFixed(2).replace(/\.?0+$/, '').replace('.', ',');
 const sheetName = (paper: Paper, o: string) => `${paper} ${o === 'landscape' ? 'liggende' : 'stående'}`;
 
+// ---- Visninger ----
+/** Visningen som vises (et utvalg av lanes), eller null for hele planen. Lagres ikke; planen åpnes alltid hel. */
+let activeView: string | null = null;
+const viewsMenu = setupViewsMenu({
+  plan: () => plan,
+  active: () => activeView,
+  setActive: (id) => {
+    activeView = id;
+    // Redigering skjer i hele planen, som med utkikken
+    if (id && editor.active) $<HTMLButtonElement>('#edit').click();
+    draw();
+  },
+  changed: () => draw(),
+});
+
 // ---- Utkikk ----
 let lookWindow: LookaheadWindow | null = null;
-/** Planen slik den tegnes: hele, eller bare perioden når utkikken er på. */
-function viewOf(full: PlanFile): { plan: PlanFile; window: LookaheadWindow | null; opts: LayoutOptions } {
+/** Planen slik den tegnes: hele, bare lanene i en visning, og bare perioden når utkikken er på. */
+function viewOf(full: PlanFile, viewId: string | null = activeView): { plan: PlanFile; window: LookaheadWindow | null; opts: LayoutOptions } {
   // Omfanget valgt i Kalender gjelder alt videre, også utkikken
-  const p = withCalendarRange(full, opts.calendarMode ?? full.plan.calendar.mode);
+  const ranged = withCalendarRange(full, opts.calendarMode ?? full.plan.calendar.mode);
+  const pv = findView(full, viewId);
+  const p = pv ? applyView(ranged, pv) : ranged;
   const sl = p.plan.layout.statusLine;
   const moment = sl?.on ? resolveStatus(sl, p, todayIso()) : null;
   const o: LayoutOptions = { ...opts, status: moment && sl ? { moment, style: sl } : undefined, today: p.plan.layout.todayLine ? todayIso() : undefined };
@@ -275,8 +294,10 @@ function syncLookahead() {
   });
   const edit = $<HTMLButtonElement>('#edit');
   if (plan) {
-    edit.disabled = !!lookWindow;
+    const inView = !!findView(plan, activeView);
+    edit.disabled = !!lookWindow || inView;
     if (lookWindow) edit.title = 'Slå av utkikken for å redigere. Endringer gjøres i hele planen.';
+    else if (inView) edit.title = 'Velg «Hele planen» under Visning for å redigere. Endringer gjøres i hele planen.';
   }
   const on = $<HTMLInputElement>('#la-on');
   on.checked = r.on;
@@ -430,7 +451,10 @@ function draw() {
     : `Tegnet på ${ms} ms.${shrunk}`;
   status.className = tight ? 'error small' : 'muted small';
   if (lookWindow) status.textContent = `Utkikk: ${lookWindow.label.toLowerCase()}.${lookWindow.note ? ` ${lookWindow.note}` : ''} ${status.textContent}`;
+  const pv = findView(plan, activeView);
+  if (pv) status.textContent = `Visning: ${plainText(pv.name)}. ${status.textContent}`;
   syncLookahead();
+  viewsMenu.sync();
 
   // Forslag til annet ark når planen er trang. Regnes ut når endringene har stoppet opp, så tegningen
   // ikke venter og flere endringer på rad (piltaster, skriving) ikke regner dem ut hver gang.
@@ -570,6 +594,7 @@ function showPlan(p: PlanFile, name: string, warnings: string[], note?: HTMLElem
   const info = $('#file-info');
   info.replaceChildren();
   plan = p;
+  activeView = null;
   changesBarDone = false;
   applyLayout(p);
   baseName = fileTitle(name);
@@ -1118,9 +1143,16 @@ const DIM_OPACITY = 0.15;
 type Anon = false | 'bilder-ut' | 'med-bilder';
 /** Filnavnet til den anonyme kopien. Nøytralt, så det ikke røper prosjektet. */
 const ANON_NAME = 'anonymisert-plan_arbeidsfil.pdf';
-async function makePdf(variant: PdfVariant, pick?: TradePick, critical?: Set<string>, anonymous: Anon = false): Promise<{ pdf: Uint8Array; name: string; missing: Set<string> }> {
+/**
+ * viewId: visningen PDF-en skal vise. Uten: den som vises nå. Arbeidsfilen viser alltid hele planen,
+ * siden den åpnes hel igjen.
+ */
+async function makePdf(variant: PdfVariant, pick?: TradePick, critical?: Set<string>, anonymous: Anon = false, viewId?: string | null): Promise<{ pdf: Uint8Array; name: string; missing: Set<string> }> {
   if (!plan || !shown) throw new Error('Ingen plan er åpen');
   const sh = shown;
+  const want = variant === 'arbeidsfil' ? null : viewId === undefined ? activeView : viewId;
+  const pv = findView(plan, want);
+  const viewTag = pv ? `_${viewFileTag(pv)}` : '';
   const onlyTrades = pick?.trades ?? [];
   const pickMarks = pick?.marks ?? [];
   const picked = onlyTrades.length > 0 || pickMarks.length > 0;
@@ -1128,7 +1160,7 @@ async function makePdf(variant: PdfVariant, pick?: TradePick, critical?: Set<str
   // Utkikken får perioden i filnavnet, så den ikke forveksles med hele planen
   const lookTag = lookWindow ? `_utkikk-${lookWindow.tag}` : '';
   const critTag = critical ? '_kritisk-linje' : '';
-  const name = anonymous ? ANON_NAME : `${baseName}${SUFFIX[variant]}${lookTag}${fileTag}${critTag}.pdf`;
+  const name = anonymous ? ANON_NAME : `${baseName}${SUFFIX[variant]}${viewTag}${lookTag}${fileTag}${critTag}.pdf`;
   // Appens valg følger med i planen, så arbeidsfilen åpnes likt igjen
   // Tekst deles med planen i stedet for å kopieres, så bildene ikke tar minne én gang til
   const saved: PlanFile = snapshotOf(plan);
@@ -1146,8 +1178,14 @@ async function makePdf(variant: PdfVariant, pick?: TradePick, critical?: Set<str
     calendarMode: opts.calendarMode ?? plan.plan.calendar.mode,
   });
   const { exportPdf } = await import('./pdf/export');
-  // Bare valgte fag: planen tegnes på nytt uten de andre boksene, med fagene i overskriften
+  // En annen visning enn den på skjermen (eller hele planen i arbeidsfilen) tegnes på nytt
   let target = sh;
+  if (want !== activeView && (findView(plan, activeView) || pv)) {
+    const v = viewOf(saved, want);
+    const layout = computeLayout(v.plan, v.opts, measure);
+    target = { layout, svg: renderPlan(layout) };
+  }
+  // Bare valgte fag: planen tegnes på nytt uten de andre boksene, med fagene i overskriften
   if (picked) {
     const keep = new Set(onlyTrades);
     // Med i utvalget: i et av fagene (når fag er valgt) og med merkene (når merker er valgt)
@@ -1158,7 +1196,7 @@ async function makePdf(variant: PdfVariant, pick?: TradePick, critical?: Set<str
     saved.plan.title = `${saved.plan.title} – ${tag}`;
     // Egen overskrift fra appen går foran Project-navnet, så fagene må med der også
     if (saved.plan.layout.title !== undefined) saved.plan.layout.title = `${saved.plan.layout.title} – ${tag}`;
-    const v = viewOf(saved);
+    const v = viewOf(saved, want);
     const layout = computeLayout(v.plan, v.opts, measure);
     const svg = renderPlan(layout);
     // Nedtonet: alt står på samme plass som på skjermen, men de andre fagene blir svake
@@ -1177,7 +1215,7 @@ async function makePdf(variant: PdfVariant, pick?: TradePick, critical?: Set<str
   }
   // Bare kritiske aktiviteter: alt står der det står på skjermen, de andre boksene er tatt bort
   if (critical) {
-    const v = viewOf(saved);
+    const v = viewOf(saved, want);
     const full = computeLayout(v.plan, v.opts, measure);
     // Bildene tegnes for seg i PDF-en, så symbolene til skjulte milepæler tas ut her
     const layout = { ...full, images: shownImages(full.images, critical) };
@@ -1191,10 +1229,12 @@ async function makePdf(variant: PdfVariant, pick?: TradePick, critical?: Set<str
     await Promise.all((saved.plan.layout.images ?? []).flatMap((im) => (im.note ? [loadNoteFont(im.note)] : [])));
     // Ordene velges like brede som originalene i både vanlig og fet skrift, så lanes og bokser får samme høyde
     anonymizePlan(saved, { placeholder, renderNote, widthOf: (t) => measure(t, 1) + measure(t, 1, true), keepImages: anonymous === 'med-bilder' });
-    const v = viewOf(saved);
+    const v = viewOf(saved, want);
     const layout = computeLayout(v.plan, v.opts, measure);
     target = { layout, svg: renderPlan(layout) };
   }
+  // Tittelen i PDF-en følger overskriften på arket. Bare delingsfiler har visning, så planen i arbeidsfilen er urørt.
+  if (pv) saved.plan.layout.title = applyView(saved, pv).plan.layout.title;
   const missing = new Set<string>();
   const pdf = await exportPdf(target.layout, target.svg, saved, variant, __APP_VERSION__, missing);
   return { pdf, name, missing };
@@ -1381,6 +1421,44 @@ $<HTMLButtonElement>('#save-trades-dim').addEventListener('click', (e) => save('
 $<HTMLButtonElement>('#focus-save').addEventListener('click', (e) =>
   save('deling', e.currentTarget as HTMLButtonElement, { ...focusPick(), mode: focus.onlyTrades ? 'bare' : 'nedtonet' }),
 );
+// Visningene: én delings-PDF per visning i en zip-fil, eller alle samlet i én PDF med en side per visning
+async function saveViews(btn: HTMLButtonElement, oneFile: boolean) {
+  if (!plan || !shown) return;
+  const views = usableViews(plan);
+  if (!views.length) return;
+  btn.disabled = true;
+  try {
+    const parts: { name: string; data: Uint8Array }[] = [];
+    for (const [i, v] of views.entries()) {
+      saveStatus.textContent = `Lager PDF ${i + 1} av ${views.length} …`;
+      saveStatus.className = 'muted small';
+      const { pdf, name } = await makePdf('deling', undefined, undefined, false, v.id);
+      parts.push({ name, data: pdf });
+    }
+    let name: string | null;
+    if (oneFile) {
+      const { mergePdfs } = await import('./pdf/export');
+      const pdf = await mergePdfs(parts.map((p) => p.data), plainText(plan.plan.layout.title ?? plan.plan.title) || plan.plan.title);
+      name = await saveFile(`${baseName}_visninger.pdf`, new Blob([pdf as BlobPart], { type: 'application/pdf' }), 'PDF', 'application/pdf', '.pdf');
+      saveStatus.textContent = name ? `Lagret ${name} med ${parts.length} sider, én per visning.` : '';
+    } else {
+      const { zip } = await import('./data/xlsx');
+      name = await saveFile(`${baseName}_per-visning.zip`, new Blob([zip(parts) as BlobPart], { type: 'application/zip' }), 'Zip-fil', 'application/zip', '.zip');
+      saveStatus.textContent = name ? `Lagret ${name} med ${parts.length} PDF-er.` : '';
+    }
+    saveStatus.className = 'ok small';
+  } catch (err) {
+    if ((err as Error).name === 'AbortError') saveStatus.textContent = '';
+    else {
+      saveStatus.textContent = `PDF-ene ble ikke lagret: ${(err as Error).message}`;
+      saveStatus.className = 'error small';
+    }
+  } finally {
+    btn.disabled = false;
+  }
+}
+$<HTMLButtonElement>('#save-per-view').addEventListener('click', (e) => saveViews(e.currentTarget as HTMLButtonElement, false));
+$<HTMLButtonElement>('#save-views-one').addEventListener('click', (e) => saveViews(e.currentTarget as HTMLButtonElement, true));
 // Valgene for fag vises når et fag er i fokus
 $<HTMLElement>('#menu-save').addEventListener('beforetoggle', (e) => {
   if ((e as ToggleEvent).newState !== 'open') return;
@@ -1393,6 +1471,14 @@ $<HTMLElement>('#menu-save').addEventListener('beforetoggle', (e) => {
   $('#save-trades strong').textContent = fp.marks.length ? 'Lagre PDF med bare utvalget' : 'Lagre PDF med bare valgte fag';
   $('#save-trades-dim strong').textContent = fp.marks.length ? 'Lagre PDF med utvalget fremhevet' : 'Lagre PDF med valgte fag fremhevet';
   $<HTMLButtonElement>('#save-critical').hidden = !plan || !editor.criticalView();
+  // Valgene for visninger vises når planen har visninger
+  const cur = plan && findView(plan, activeView);
+  $('#save-share-text').textContent = cur ? `Bare visningen «${plainText(cur.name)}», slik den vises. Kan ikke redigeres videre.` : 'Vanlig PDF til å sende ut og legge ved. Kan ikke redigeres videre.';
+  const nViews = plan ? usableViews(plan).length : 0;
+  $<HTMLButtonElement>('#save-per-view').hidden = !nViews;
+  $<HTMLButtonElement>('#save-views-one').hidden = !nViews;
+  $('#save-per-view-text').textContent = `En zip-fil med ${nViews === 1 ? 'én delings-PDF' : `${nViews} delings-PDF-er`}, én for hver visning, med visningens navn i overskriften.`;
+  $('#save-views-one-text').textContent = `Én delings-PDF med ${nViews === 1 ? 'én side' : `${nViews} sider`}, én for hver visning, i rekkefølgen under Visning.`;
   $('#save-trades-text').textContent = `Bare ${names}. ${fp.marks.length ? 'De andre boksene' : 'De andre fagene'} er tatt bort.`;
   $('#save-trades-dim-text').textContent = `Hele planen, med ${names} fremhevet og ${fp.marks.length ? 'resten' : 'de andre fagene'} nedtonet.`;
 });

@@ -155,6 +155,12 @@ export const TOPICS: HelpTopic[] = [
     words: 'lookahead periode uker utsnitt framover ukeplan', see: ['innstillinger'],
   },
   {
+    id: 'visninger', group: 'Se planen', title: 'Visninger: bare noen lanes',
+    text: `${ui('Visning')} viser bare et utvalg av lanes, for eksempel ett område. Lag visninger for hånd, eller ${ui('Én visning per lane')} og ${ui('Én visning per lanegruppe')} med ett klikk. Pilene ved siden av blar mellom dem. Visningene lagres i arbeidsfilen og blir med når planen oppdateres fra Project.`,
+    when: `Når hvert område skal ha sin egen plan. ${ui('Lagre')} › ${ui('Lagre én PDF per visning')} gir en zip-fil med en PDF for hver, og ${ui('Lagre alle visninger i én PDF')} gir én fil med en side per visning. Selve planen endres ikke; for å redigere velger du ${ui('Hele planen')}.`,
+    words: 'visning visninger område områder utvalg filter lanes lanegruppe gruppe per lane flere pdf zip sider', see: ['lanemeny', 'delepdf'],
+  },
+  {
     id: 'data', group: 'Se planen', title: 'Data: alle bokser som tabell',
     text: `${ui('Data')} øverst viser alle boksene i en tabell med datoer og lane. Filtrer og sorter, klikk en rad for å finne boksen på arket, og eksporter tabellen til Excel.`,
     when: `Bruk det for å kontrollere planen, for eksempel finne bokser uten fag, skjulte bokser (${ui('Vis skjulte')}) eller alt som starter en bestemt måned.`,
@@ -393,7 +399,7 @@ export const TOPICS: HelpTopic[] = [
   },
   {
     id: 'delepdf', group: 'Lagre og dele', title: 'PDF for deling og bilde',
-    text: `${ui('Lagre PDF for deling')} gir en vanlig PDF til å sende ut, uten planen inni. Du kan også lagre én PDF per fag, en PDF med bare kritiske aktiviteter, eller kopiere arket som bilde til e-post og Teams.`,
+    text: `${ui('Lagre PDF for deling')} gir en vanlig PDF til å sende ut, uten planen inni. Du kan også lagre én PDF per fag eller per visning, en PDF med bare kritiske aktiviteter, eller kopiere arket som bilde til e-post og Teams.`,
     when: `Én PDF per fag er nyttig før oppstartsmøter: hver entreprenør får sin egen. Kopier som bilde når planen skal rett inn i en presentasjon eller e-post.`,
     words: 'dele sende utskrift skriv ut png bilde fag zip kritiske teams powerpoint', see: ['lagre', 'fremhev'],
   },

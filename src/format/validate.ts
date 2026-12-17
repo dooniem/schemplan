@@ -119,6 +119,10 @@ export function validatePlan(input: string | unknown): ValidationResult {
           (g.rotateNames === undefined || typeof g.rotateNames === 'boolean') && (g.barWidth === undefined || barWidthOk(g.barWidth));
         if (!Array.isArray(gs) || !gs.every(ok)) err('plan.layout.laneGroups', 'må være en liste med id, name, fill (#RRGGBB) og lanes (lane-id-er), og eventuelt rotateNames (true/false) og barWidth (tall)');
       }
+      if (lay.views !== undefined) {
+        const ok = (v: unknown) => isObj(v) && typeof v.id === 'string' && typeof v.name === 'string' && Array.isArray(v.lanes) && v.lanes.every((x) => typeof x === 'string');
+        if (!Array.isArray(lay.views) || !lay.views.every(ok)) err('plan.layout.views', 'må være en liste med id, name og lanes (lane-id-er)');
+      }
       needNum(lay, 'textSize', 'plan.layout');
       if (typeof lay.textSize === 'number' && lay.textSize <= 0) err('plan.layout.textSize', 'må være større enn 0');
       needNum(lay, 'calloutMaxWidthCm', 'plan.layout');

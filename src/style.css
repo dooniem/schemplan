@@ -262,6 +262,41 @@ body { margin: 0; background: var(--bg); display: flex; flex-direction: column; 
 .lookahead-menu .la-period .set-switch { margin-top: 4px; border-top: 1px solid var(--border); padding-top: 8px; }
 .lookahead-menu:has(#la-on:not(:checked)) .la-period { opacity: 0.72; }
 /* Knappen i topplinjen viser perioden når utkikken er på */
+#views-menu.on { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); font-weight: 600; }
+#views-label { max-width: 16em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Visninger: liste med valg, verktøy per visning og skjemaet for lanes */
+.pop.views-menu { width: min(380px, calc(100vw - 16px)); max-height: calc(100vh - 64px); overflow: auto; }
+.views-menu .vw-head { padding: 6px 10px 8px; gap: 2px; }
+.views-menu .vw-head strong { font-weight: 600; }
+.views-menu .vw-head small { font-size: 12px; line-height: 1.4; color: var(--muted); }
+.views-menu .pm-item[aria-pressed='true'] { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.views-menu .pm-item[aria-pressed='true'] strong { color: var(--accent); }
+.vw-row { display: flex; align-items: flex-start; gap: 2px; }
+.vw-row > .pm-item { flex: 1; min-width: 0; }
+.vw-row .pm-desc { overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.vw-tools { display: flex; gap: 0; padding-top: 4px; opacity: 0.55; }
+.vw-row:hover .vw-tools, .vw-tools:focus-within { opacity: 1; }
+.vw-ico { width: 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; }
+.vw-ico .ico { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.vw-ico:hover:not(:disabled) { background: var(--bg); color: var(--accent); }
+.vw-ico:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+.vw-ico:disabled { opacity: 0.35; cursor: default; }
+.vw-confirm { align-items: center; gap: 6px; padding: 6px 10px; }
+.vw-confirm .vw-q { flex: 1; font-size: 13px; }
+.button.danger { border-color: var(--error); color: var(--error); }
+.vw-note { margin: 0; padding: 6px 10px 4px; color: var(--muted); }
+.vw-form .pm-group:last-child { padding: 4px 10px 8px; gap: 10px; }
+.vw-name { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.vw-name input { font: inherit; padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); }
+.vw-lanes { margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; max-height: 46vh; overflow: auto; }
+.vw-lanes legend { font-size: 13px; padding: 0 0 4px; }
+.vw-lane { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+.vw-lane:hover { background: var(--bg); }
+.vw-lane input { margin: 0; accent-color: var(--accent); }
+.vw-lane small { color: var(--muted); font-size: 11px; max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vw-err { margin: 0; color: var(--error); min-height: 0; }
+.vw-err:empty { display: none; }
+.vw-actions { display: flex; justify-content: flex-end; gap: 6px; }
 #lookahead-menu.on { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); font-weight: 600; font-variant-numeric: tabular-nums; }
 /* Melding når nettleseren mangler funksjoner appen trenger */
 .compat-note { margin: 0; padding: 8px 12px; border-bottom: 1px solid var(--border); background: #fdecea; background: color-mix(in srgb, var(--error) 10%, var(--surface)); color: var(--error); font-size: 13px; }
@@ -688,9 +723,9 @@ a.comment-link:hover { text-decoration-thickness: 2px; }
 /* Med utkikken på kommer pilene i tillegg. På vanlige bærbare skjermer blir da Innstillinger
    og Hjelp bare ikoner, så topplinjen holder seg på én rad. */
 @media (max-width: 1439px) {
-  .topbar:has(#lookahead-step:not([hidden])) :is(#settings, #help-open) .tb-label { display: none; }
-  .topbar:has(#lookahead-step:not([hidden])) #help-open { width: 28px; padding: 0; justify-content: center; }
-  .topbar:has(#lookahead-step:not([hidden])) #settings { gap: 2px; padding: 0 8px; }
+  .topbar:has(:is(#lookahead-step, #views-step):not([hidden])) :is(#settings, #help-open) .tb-label { display: none; }
+  .topbar:has(:is(#lookahead-step, #views-step):not([hidden])) #help-open { width: 28px; padding: 0; justify-content: center; }
+  .topbar:has(:is(#lookahead-step, #views-step):not([hidden])) #settings { gap: 2px; padding: 0 8px; }
 }
 @media (max-width: 1279px) {
   .topbar:has(#lookahead-step:not([hidden])) #version { display: none; }
